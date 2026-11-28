@@ -1123,6 +1123,31 @@ def class9_matmul() -> list[dict[str, Any]]:
     ]
 
 
+def class12_norms() -> list[dict[str, Any]]:
+    """Standalone softmax/layer_norm across the 2MB SRAM line (class 12):
+    small standalone norms refuse h16g.encode.unsupported-task-sequence and
+    big ones h16g.schedule.sram-overflow, so no standalone norm lowers on
+    h16g at all. The ladder asks which form Apple mints per size - a single
+    program (the gap is only our validator/encoder coverage) or a tiled
+    multi-task stream (the scheduler must tile)."""
+    ladder = [
+        (1, 512, 1, 1),       # 1KB input - small
+        (1, 1024, 512, 1),    # 1MB - fits
+        (1, 1024, 1024, 1),   # 2MB - the workingSet boundary
+        (1, 64, 375, 80),     # 3.8MB - encoder-geometry shape, over
+        (1, 512, 375, 80),    # 30MB - the repro
+    ]
+    cases = []
+    for shape in ladder:
+        for operation in ("softmax", "layer_norm"):
+            probe = normalization(operation, shape)
+            probe["name"] = f"class12_{probe['name']}"
+            probe["family"] = "class12_norm"
+            probe["parameters"]["family"] = "class12_norm"
+            cases.append(probe)
+    return cases
+
+
 def campaign() -> list[dict[str, Any]]:
     cases = []
     shapes = [(1, channels, 1, 1) for channels in
@@ -1171,6 +1196,7 @@ def campaign() -> list[dict[str, Any]]:
 
     cases.extend(class11_layout())
     cases.extend(class9_matmul())
+    cases.extend(class12_norms())
     cases.extend(exp_scaled_chain(channels) for channels in (64, 512))
     names = [item["name"] for item in cases]
     if len(names) != len(set(names)):
