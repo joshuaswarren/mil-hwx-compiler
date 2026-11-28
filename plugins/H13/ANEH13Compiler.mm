@@ -2167,6 +2167,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
         program = ane::h13::encodeSliceParity(sliceIn, sliceOut);
         *inputsOut = @[x];
         *constantsOut = nil;
+
         *manifestOperationOut = name;
         return YES;
     }
@@ -2953,8 +2954,9 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
         if (normEncoding(name, &normOperation))
             return reject(diagnostics, [NSString stringWithFormat:
                 @"H13 '%@' needs a decoded geometry: fp16 static shapes, "
-                 "constant axes, no gamma or beta, epsilon 1e-5, and an input "
-                 "and output surface inside the oracle parity envelope", name],
+                 "constant axes, epsilon 1e-5, gamma and beta absent or fp16 "
+                 "constants matching the affine surface, and an input and "
+                 "output surface inside the oracle parity envelope", name],
                 operation, @"h13.norm-outside-envelope");
         if ([name isEqualToString:@"tile"]) {
             ANEGraphValue *reps = operation.operands[@"reps"].value;

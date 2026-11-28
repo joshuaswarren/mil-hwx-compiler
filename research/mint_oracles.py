@@ -932,6 +932,7 @@ def class4_norms() -> list[dict[str, Any]]:
 
 
 
+
 def class11_layout() -> list[dict[str, Any]]:
     """Parakeet layout/data-movement forms (class 11): the ops our H13
     compiler resolves to input aliases (reshape, squeeze, split) refuse
@@ -1167,6 +1168,7 @@ def campaign() -> list[dict[str, Any]]:
     cases.extend(envelope_campaign())
     cases.extend(boundary_conversions())
     cases.extend(class4_norms())
+
     cases.extend(class11_layout())
     cases.extend(class9_matmul())
     cases.extend(exp_scaled_chain(channels) for channels in (64, 512))
