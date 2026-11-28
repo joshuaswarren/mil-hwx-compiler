@@ -228,4 +228,31 @@ with tempfile.TemporaryDirectory() as tmp:
     compile_source(root, "pad", pad_parakeet,
                    expected_code="h13.unsupported-pad")
 
+    # Red: concat is a 2-input data-movement program in Apple's corpus
+    # (minted oracles). Until the apple-parity-concat encoder lands this
+    # still rejects at h13.unsupported-concat.
+    for axis, stem in ((2, "layout_concat_ax2_1x375x512x2"),
+                       (0, "layout_concat_ax0_1x375x512x2"),
+                       (1, "layout_concat_ax1_1x375x512x2")):
+        extent = {0: 2, 1: 750, 2: 1024}[axis]
+        shape = [1, 375, 512]
+        out_shape = list(shape)
+        out_shape[axis] = extent
+        mil = f"""program(1.3)
+[buildInfo = dict<string, string>({{}})]
+{{
+  func main<ios18>(tensor<fp16, [1, 375, 512]> x, tensor<fp16, [1, 375, 512]> z) {{
+    tensor<int32, []> ax = const()[name = string("ax"), val = tensor<int32, []>({axis})];
+    tensor<bool, []> il = const()[name = string("il"), val = tensor<bool, []>(false)];
+    tensor<fp16, [{', '.join(map(str, out_shape))}]> y = concat(axis = ax, interleave = il, values = (x, z))[name = string("y")];
+  }} -> (y);
+}}
+"""
+        manifest, out = compile_source(root, f"concat_ax{axis}", mil)
+        parity_program(manifest, "concat", "apple-parity-concat", 2)
+        oracle = json.loads(
+            (ROOT / "research/oracles/h13" / f"{stem}.json").read_text())
+        assert anec_task_stream(out / "program-0.anec") == \
+            capture_stream(oracle), f"concat ax{axis} task stream != oracle"
+
     print("parakeet class-11 layout lowering: PASS")
