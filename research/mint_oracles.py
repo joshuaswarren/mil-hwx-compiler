@@ -1140,6 +1140,10 @@ def class12_norms() -> list[dict[str, Any]]:
     # Asymmetric shapes disambiguate which descriptor words bind W vs H
     # vs C (see class-12 handoff "UNSOLVED").
     ladder += [(1, 16, 5, 7), (1, 256, 2, 3), (1, 8, 11, 13)]
+    # Orthogonal probes pin the t0/t2 0x34 tile-row cap: (C,H,W) varied
+    # one at a time around the 32-cap hypothesis.
+    ladder += [(1, 32, 64, 64), (1, 256, 64, 64), (1, 64, 16, 256),
+               (1, 64, 256, 16)]
     cases = []
     for shape in ladder:
         for operation in ("softmax", "layer_norm"):
