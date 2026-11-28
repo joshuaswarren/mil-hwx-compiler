@@ -1167,6 +1167,50 @@ def class12_norms() -> list[dict[str, Any]]:
     # 448 still spills, 512 reverts: 500 pins the upper edge to the
     # 512 line or below it.
     ladder += [(1, 64, 500, 80), (1, 64, 511, 80)]
+    # t2/0x34 discriminator grid: every solved row fits t2 = raw H,
+    # not t2 = rows=max(C,H) (64x16x256 -> 16, 256x64x32 -> 64).
+    # Rows where H != max(C,H) inside and outside the spill window
+    # pin whether t2 binds H or the fold's row count.
+    ladder += [
+        (1, 96, 48, 16),    # rows=96, H=48 -> 48 iff t2=H
+        (1, 48, 96, 16),    # rows=96=H control
+        (1, 256, 32, 16),   # rows=256, H=32 -> 32 iff t2=H
+        (1, 32, 256, 16),   # rows=256=H control
+        (1, 384, 128, 16),  # rows=384 non-spill W<=32 -> 128 iff t2=H
+        (1, 128, 384, 16),  # rows=384=H control
+        (1, 64, 32, 256),   # rows=64, W>32 non-spill -> 32 iff t2=H
+        (1, 192, 192, 80),  # rows=192<256, W>32 non-spill -> 192
+        (1, 256, 64, 48),   # rows=256 spill-window -> 32 (H=64 either way)
+        (1, 64, 256, 48),   # rows=256 spill-window, H=256 -> 32 iff spill
+        # t2=H vs the 2MB re-tile: sub-2MB spill-window shapes should
+        # spill t0 but keep t2=H; W=32 non-spill over 2MB should hold
+        # t0=32 while t2 collapses to the 32-unit re-tile.
+        (1, 64, 256, 33),   # spill window, 1.08MB -> t0=256, t2=256 iff t2=H
+        (1, 64, 384, 33),   # spill window, 1.62MB -> t0=384, t2=384 iff t2=H
+        (1, 192, 192, 32),  # W=32 non-spill, 2.36MB -> t0=32, t2=32 iff 2MB rule
+        # W=33 does NOT spill while 48/64/80 do - bisect the col gate
+        # between 33 and 48 at rows=384 (inside the spill window).
+        (1, 64, 384, 40),
+        (1, 64, 384, 47),
+        # 40 no-spill, 47 spills: bisect 41..46.
+        (1, 64, 384, 43),
+        (1, 64, 384, 44),
+        # 43/44 spill: final bisect between 40 and 43.
+        (1, 64, 384, 41),
+        (1, 64, 384, 42),
+        # t1 non-spill collapse: 192x192x32 (2.36MB) re-tiles t1 to 32
+        # while 64x384x80 (3.9MB, spill window) keeps 384. W=32 probes
+        # at rows<256 vs rows=256-with-C=256 pin bytes>2MB vs the
+        # C-in-[256,512) omission.
+        (1, 128, 192, 32),  # rows=192, 0.79MB -> t1=192 iff bytes rule
+        (1, 256, 192, 32),  # rows=256 C=256 W=32, 1.57MB -> 256 iff bytes rule
+        # C=256 collapse: kept at H=64, collapses at H=128 - H=96 pins
+        # the boundary (H>64 vs H>=128).
+        (1, 256, 96, 32),
+        # Boundary is H>=128 at W=32 - but H*W>=4096 also fires at
+        # 128x32. 256x128x16 (H*W=2048) separates the two rules.
+        (1, 256, 128, 16),
+    ]
     cases = []
     for shape in ladder:
         for operation in ("softmax", "layer_norm"):
