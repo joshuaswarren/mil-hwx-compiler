@@ -67,6 +67,20 @@ class RegeneratesCommitted(unittest.TestCase):
                    "H13BatchedMatmulTemplates.inc")
 
 
+class AnalyzeMatvecOracles(unittest.TestCase):
+    def test_h13_summary(self):
+        r = run("analyze_matvec_oracles.py", "--target", "h13")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("36 decoded records", r.stdout)
+        self.assertIn("task counts: [2, 3]", r.stdout)
+
+    def test_task_filter(self):
+        r = run("analyze_matvec_oracles.py", "--target", "h13", "--task", "1")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("task 1", r.stdout)
+        self.assertNotIn("task 0", r.stdout)
+
+
 class MatvecEncoderData(unittest.TestCase):
     def test_output_matches_committed(self):
         out = Path(tempfile.mkdtemp()) / "out.inc"
