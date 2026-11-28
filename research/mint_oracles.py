@@ -1092,6 +1092,23 @@ def class9_matmul() -> list[dict[str, Any]]:
             "rows": rows, "reduction": k, "columns": n, "batch": 8,
             "const_weight": const_weight, "transpose_y": ty,
         }, program(args, body, "y"), weights, desc)
+    def r3(name: str, rows: int, k: int, n: int, ty: bool) -> dict[str, Any]:
+        # Rank-3 [B,rows,K] @ [B,K,N]: our parse normalizes the leading
+        # dims into B and emits the same program family — this case asks
+        # whether Apple mints the identical stream for the rank-3 form.
+        xs, ys, ws = (8, rows, k), (8, rows, n), (8, k, n)
+        flag = "true" if ty else "false"
+        body = [
+            'bool f = const()[name = string("f"), val = bool(false)];',
+            f'bool ty = const()[name = string("ty"), val = bool({flag})];',
+            f"{tensor_type(ys)} y = matmul(transpose_x = f, "
+            'transpose_y = ty, x = x, y = w)[name = string("y")];',
+        ]
+        args = f"{tensor_type(xs)} x, {tensor_type(ws)} w"
+        return case(name, "class9_matmul", {
+            "rows": rows, "reduction": k, "columns": n, "batch": 8,
+            "const_weight": False, "transpose_y": ty,
+        }, program(args, body, "y"), None, {"storage": "none"})
     return [
         r4("mmr4_ext_1x8x375x1024x1024", 375, 1024, 1024, False, False),
         r4("mmr4_ext_1x8x375x1024x512", 375, 1024, 512, False, False),
@@ -1101,6 +1118,7 @@ def class9_matmul() -> list[dict[str, Any]]:
         r4("mmr4_cw_1x8x375x1024x512_ty1", 375, 1024, 512, True, True),
         r4("mmr4_attnk_1x8x375x64x375", 375, 64, 375, False, False),
         r4("mmr4_attnv_1x8x375x375x64", 375, 375, 64, False, False),
+        r3("mmr3_ext_8x375x1024x512", 375, 1024, 512, False),
     ]
 
 

@@ -26,7 +26,9 @@ from timeouts import scaled_timeout
 
 compiler = str(Path(sys.argv[1] if len(sys.argv) > 1 else "build/mil-hwxc").resolve())
 captures = sorted(
-    Path(__file__).resolve().parents[1].glob("research/oracles/h13/mmr4_*.json"))
+    path for path in
+    Path(__file__).resolve().parents[1].glob("research/oracles/h13/mmr*_*.json")
+    if path.stem.startswith(("mmr3_", "mmr4_")))
 
 
 def reconstruct_task(td, name_second=False):
