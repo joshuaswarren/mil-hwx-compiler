@@ -2491,12 +2491,13 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             if (!ane::h13::supportsBatchedMatmul(batched))
                 return reject(diagnostics,
                     [NSString stringWithFormat:
-                        @"H13 batched matmul (B=%lu, rows=%lu, reduction=%lu, columns=%lu, tx=%d, ty=%d, %@ y) is outside the decoded batched envelope, which covers B in {2,4,8,16} at the attention geometries (375,128,749), (375,375,128), and (375,128,375) with their captured flag forms, plus the B=8 head projection (375,1024,128) at transpose_y with identity packing",
+                        @"H13 batched matmul (B=%lu, rows=%lu, reduction=%lu, columns=%lu, tx=%d, ty=%d, %@ y) is outside the decoded batched envelope, which covers: %s",
                         (unsigned long)batched.batch, (unsigned long)batched.rows,
                         (unsigned long)batched.reduction,
                         (unsigned long)batched.columns,
                         batched.transposeX, batched.transposeY,
-                        batched.runtimeWeight ? @"runtime" : @"constant"],
+                        batched.runtimeWeight ? @"runtime" : @"constant",
+                        ane::h13::batchedEnvelopeDescription().c_str()],
                     operation, @"h13.matmul-outside-envelope");
             program = ane::h13::encodeBatchedMatmul(batched,
                 packed.empty() ? nullptr : packed.data(), packed.size());

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace ane::h13 {
@@ -204,6 +205,9 @@ struct BatchedMatmulShape {
 
 /// True when the decoded batched corpus covers this geometry as one program.
 bool supportsBatchedMatmul(BatchedMatmulShape shape);
+
+/// Every covered batched geometry as a compact list, for diagnostics.
+std::string batchedEnvelopeDescription();
 
 /// Packs a constant weight for a covered packed geometry, byte-exactly as
 /// the decoded sections carry: the template's kernel header, then the

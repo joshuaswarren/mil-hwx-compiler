@@ -1496,6 +1496,23 @@ bool supportsBatchedMatmul(BatchedMatmulShape shape) {
     return batchedTemplate(shape) != nullptr;
 }
 
+std::string batchedEnvelopeDescription() {
+    std::string out;
+    for (const auto &candidate : kBatchedTasks) {
+        if (!out.empty()) out += ", ";
+        char form[96];
+        std::snprintf(form, sizeof(form),
+                      "(B=%u, %ux%ux%u, tx=%u, ty=%u, %s)",
+                      candidate.batch, candidate.rows, candidate.reduction,
+                      candidate.columns, candidate.transposeX,
+                      candidate.transposeY,
+                      candidate.storage == BatchedWeight::Runtime
+                          ? "runtime" : "packed");
+        out += form;
+    }
+    return out;
+}
+
 /// The batched surface: one [1, B, rows, width] descriptor whose rows pad
 /// to the 64-byte stride every H13 surface uses.
 TensorLayout batchedTensor(std::uint32_t index, std::uint32_t batch,
