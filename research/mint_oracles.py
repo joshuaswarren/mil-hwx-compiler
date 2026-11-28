@@ -1137,6 +1137,9 @@ def class12_norms() -> list[dict[str, Any]]:
         (1, 64, 375, 80),     # 3.8MB - encoder-geometry shape, over
         (1, 512, 375, 80),    # 30MB - the repro
     ]
+    # Asymmetric shapes disambiguate which descriptor words bind W vs H
+    # vs C (see class-12 handoff "UNSOLVED").
+    ladder += [(1, 16, 5, 7), (1, 256, 2, 3), (1, 8, 11, 13)]
     cases = []
     for shape in ladder:
         for operation in ("softmax", "layer_norm"):
