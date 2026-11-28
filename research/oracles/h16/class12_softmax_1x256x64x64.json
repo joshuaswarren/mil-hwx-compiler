@@ -8,7 +8,7 @@
       "h16"
     ],
     "decoder_sha256": "789f5df961cd62d19199539718cbf7b4c4ff6fed93b761358eb4d050f320fb11",
-    "driver_sha256": "2c18e2ef8497b989229f4906aedad4dc6c348463ae0ad647da9a4c7d488e4500",
+    "driver_sha256": "1cb03662354029fa0a5ade3461851b28ff07211485451f2df4c4953ede8fbed7",
     "host": "MacStudio.local",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "tool": "/tmp/h13-oracle/bin/ane-compile-hwx",
@@ -78,7 +78,7 @@
   "error": null,
   "family": "class12_norm",
   "hwx_bytes": 65536,
-  "hwx_sha256": "cf83c23b9d664cf67630caddb137f9104cfcaf9b895c0c4c5b1e7e7e6f5de854",
+  "hwx_sha256": "b71ccc8ccb66cfb49453a22945c09ed000a634574bd0e9ee109c507819e6910f",
   "kernel_section": {
     "chunk_bytes": 2048,
     "chunk_count": 1,
@@ -436,7 +436,7 @@
     }
   ],
   "schema_version": 1,
-  "source_commit": "f5bb1e2e9842e8d2969b5176bfdc5bfeee4ab99e",
+  "source_commit": "fdd22e3c41678a17cc8ad782fc7c60ffd8a59281",
   "target": "h16",
   "task_decode_errors": 0,
   "task_descriptors": [

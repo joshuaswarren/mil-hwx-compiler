@@ -1151,6 +1151,12 @@ def class12_norms() -> list[dict[str, Any]]:
     # did not fit a pure H or elems rule; sweeping C pins whether 0x34
     # tracks the max(C,H) dim word, a C-row count, or elems.
     ladder += [(1, c, 32, 32) for c in (8, 32, 128, 256, 512, 1024)]
+    # 256-column grid pins where t0/0x34 picks up the 256 anomaly vs
+    # stays 32 (256x64x64 was anomalous, 256x32x32 was not).
+    ladder += [(1, 256, h, 32) for h in (64, 128, 256)]
+    # (H,W) splits around the 375x80 anomaly: isolate whether t0/0x34
+    # reads H, W, or the largest non-W dim in the spill form.
+    ladder += [(1, 64, 256, 80), (1, 64, 375, 32), (1, 64, 128, 80)]
     cases = []
     for shape in ladder:
         for operation in ("softmax", "layer_norm"):
