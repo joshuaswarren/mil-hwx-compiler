@@ -8,7 +8,7 @@
       "h13"
     ],
     "decoder_sha256": "789f5df961cd62d19199539718cbf7b4c4ff6fed93b761358eb4d050f320fb11",
-    "driver_sha256": "9f8e97b44f61c85547701b31a979c356285fa07cf9e079384e835945a9a671a6",
+    "driver_sha256": "06ab1472a74627eda36b70d60c89784ef29048b65da367b1aa110ba4d5d96100",
     "host": "MacStudio.local",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "tool": "/Users/joshuawarren/recurrent-mint/ane-compile-hwx",
@@ -18,18 +18,18 @@
     "chunk_bytes": 2048,
     "chunk_count": 4096,
     "chunks": [],
-    "nonzero_bytes": 4194248,
+    "nonzero_bytes": 8355722,
     "nonzero_fp16_words": null,
     "prefix_128_nonzero_bytes": 8,
     "prefix_128_sha256": "639bf38875f567514a29ff4494b289abdd6562ecf30995431da0d86c74f30e1f",
-    "sha256": "a1855ab22a1cb29340edc30150ff0a557202862327a308425890781ca7fbbcd5",
+    "sha256": "3b03e251356e61d9b18e25f413a54b837090d668743443bc26d9b2609dd2361b",
     "size": 8388608,
-    "tail_after_128_nonzero_bytes": 4194240
+    "tail_after_128_nonzero_bytes": 8355714
   },
   "error": null,
   "family": "class9_matmul",
   "hwx_bytes": 8568832,
-  "hwx_sha256": "e583f353fc0060b080640258e1621c810fa011cf79127af910e39df36ba7d2d5",
+  "hwx_sha256": "a91462f4b12e2be80c42ffae20da89422a49dbdda4a7ff13b7a338e8117cd357",
   "kernel_section": null,
   "mil": "program(1.3)\n[buildInfo = dict<string, string>({})]\n{\n  func main<ios18>(tensor<fp16, [1, 8, 375, 1024]> x) {\n    bool f = const()[name = string(\"f\"), val = bool(false)];\n    bool ty = const()[name = string(\"ty\"), val = bool(false)];\n    tensor<fp16, [1, 8, 1024, 512]> w = const()[name = string(\"w\"), val = tensor<fp16, [1, 8, 1024, 512]>(BLOBFILE(path = string(\"@model_path/weights.bin\"), offset = uint64(64)))];\n    tensor<fp16, [1, 8, 375, 512]> y = matmul(transpose_x = f, transpose_y = ty, x = x, y = w)[name = string(\"y\")];\n  } -> (y);\n}\n",
   "parameters": {
@@ -108,7 +108,7 @@
     }
   ],
   "schema_version": 1,
-  "source_commit": "cfc5f93c452a789212f161afbb494a8012e5c876",
+  "source_commit": "5a66d3f00822a6fec94a68cb33a4c01ef580e106",
   "target": "h13",
   "task_decode_errors": 0,
   "task_descriptors": [
@@ -47782,6 +47782,7 @@
     }
   ],
   "weights": {
+    "pattern": "uint16_le_index_plus_one_wrapping",
     "payload_bytes": 8388608,
     "shape": [
       1,
@@ -47790,6 +47791,6 @@
       512
     ],
     "storage": "BLOBFILE",
-    "value": "fp16(0x1p-1)"
+    "value": "fp16_bits((index+1)&0xFFFF)"
   }
 }

@@ -1047,6 +1047,14 @@ def class11_layout() -> list[dict[str, Any]]:
     ]
 
 
+def index_payload(elements: int) -> bytes:
+    """Per-index fp16 payload (fp16_bits((i+1)&0xFFFF)), the pattern the
+    batched _idx captures use so constant-section packing verifies
+    word-for-word instead of position-wise."""
+    return struct.pack(f"<{elements}H",
+                       *[(i + 1) & 0xFFFF for i in range(elements)])
+
+
 def class9_matmul() -> list[dict[str, Any]]:
     """Parakeet class 9 probes: rank-4 batched matmul at encoder shapes.
     The decoded envelope (apple-parity-batched-matmul) covers
@@ -1066,8 +1074,15 @@ def class9_matmul() -> list[dict[str, Any]]:
         weights = None
         desc = {"storage": "none"}
         if const_weight:
-            weight, weights, desc = weight_constant("w", ws)
+            weight, elements, _ = weight_constant("w", ws)
             body.append(weight)
+            weights = blob(index_payload(elements))
+            desc = {
+                "storage": "BLOBFILE", "shape": ws,
+                "payload_bytes": elements * 2,
+                "value": "fp16_bits((index+1)&0xFFFF)",
+                "pattern": "uint16_le_index_plus_one_wrapping",
+            }
         else:
             args += f", {tensor_type(ws)} w"
         body.append(
@@ -1196,7 +1211,8 @@ def nonzero_words(data: bytes, cursor: int, size: int) -> dict[str, str]:
                 struct.unpack_from(f"<{size // 4}I", data, cursor)) if value}
 
 
-def parse_hwx(data: bytes, target: str) -> dict[str, Any]:
+def parse_hwx(data: bytes, target: str,
+              raw_sections: dict[str, bytes] | None = None) -> dict[str, Any]:
     if len(data) < 32:
         raise ValueError("HWX Mach-O header is truncated")
     magic, _, subtype, _, command_count, command_bytes, _, _ = struct.unpack_from(
@@ -1296,6 +1312,9 @@ def parse_hwx(data: bytes, target: str) -> dict[str, Any]:
         program["task_section"] = {"offset": start, "size": end - start}
         raw_tasks.extend(tasks)
     descriptors = [decode_task_safely(task, target) for task in raw_tasks]
+    if raw_sections is not None:
+        raw_sections["__const"] = data[
+            constants["offset"]:constants["offset"] + constants["size"]]
     return {
         "hwx_sha256": hashlib.sha256(data).hexdigest(),
         "hwx_bytes": len(data),
@@ -1389,7 +1408,16 @@ def run_case(item: dict[str, Any], target: str, output: Path,
             error = (result.stderr or result.stdout).strip()
             hwx = compiled / "model.hwx"
             if result.returncode == 0 and hwx.is_file():
-                record.update(parse_hwx(hwx.read_bytes(), target))
+                raw: dict[str, bytes] = {}
+                record.update(parse_hwx(hwx.read_bytes(), target, raw))
+                if weights:
+                    (destination.parent /
+                     f"{item['name']}.weights.bin").write_bytes(
+                         (capture / "weights.bin").read_bytes()[128:])
+                    if "__const" in raw:
+                        (destination.parent /
+                         f"{item['name']}.const.bin").write_bytes(
+                             raw["__const"])
                 record["error"] = None
                 status = "decoded"
             else:
