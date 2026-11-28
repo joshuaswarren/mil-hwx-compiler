@@ -1147,6 +1147,10 @@ def class12_norms() -> list[dict[str, Any]]:
     # H-sweep at fixed C=64,W=32 separates tile-count vs raw-H regimes
     # in t0/0x34 (see class-12 handoff "REMAINING").
     ladder += [(1, 64, h, 32) for h in (8, 32, 128, 1024)]
+    # C-sweep at fixed H=W=32: the t0/0x34 anomalies (256, 375, 16, 11)
+    # did not fit a pure H or elems rule; sweeping C pins whether 0x34
+    # tracks the max(C,H) dim word, a C-row count, or elems.
+    ladder += [(1, c, 32, 32) for c in (8, 32, 128, 256, 512, 1024)]
     cases = []
     for shape in ladder:
         for operation in ("softmax", "layer_norm"):
