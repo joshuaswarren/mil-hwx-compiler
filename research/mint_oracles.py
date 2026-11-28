@@ -1047,6 +1047,48 @@ def class11_layout() -> list[dict[str, Any]]:
     ]
 
 
+def class9_matmul() -> list[dict[str, Any]]:
+    """Parakeet class 9 probes: rank-4 batched matmul at encoder shapes.
+    The decoded envelope (apple-parity-batched-matmul) covers
+    both-external attention-score geometry only; the encoder's real ops
+    add const-weight projections and non-square columns. These cases ask
+    what Apple mints for each."""
+    def r4(name: str, rows: int, k: int, n: int, const_weight: bool,
+           ty: bool) -> dict[str, Any]:
+        xs, ys = (1, 8, rows, k), (1, 8, rows, n)
+        ws = (1, 8, n, k) if ty else (1, 8, k, n)
+        flag = "true" if ty else "false"
+        body = [
+            'bool f = const()[name = string("f"), val = bool(false)];',
+            f'bool ty = const()[name = string("ty"), val = bool({flag})];',
+        ]
+        args = f"{tensor_type(xs)} x"
+        weights = None
+        desc = {"storage": "none"}
+        if const_weight:
+            weight, weights, desc = weight_constant("w", ws)
+            body.append(weight)
+        else:
+            args += f", {tensor_type(ws)} w"
+        body.append(
+            f"{tensor_type(ys)} y = matmul(transpose_x = f, "
+            'transpose_y = ty, x = x, y = w)[name = string("y")];')
+        return case(name, "class9_matmul", {
+            "rows": rows, "reduction": k, "columns": n, "batch": 8,
+            "const_weight": const_weight, "transpose_y": ty,
+        }, program(args, body, "y"), weights, desc)
+    return [
+        r4("mmr4_ext_1x8x375x1024x1024", 375, 1024, 1024, False, False),
+        r4("mmr4_ext_1x8x375x1024x512", 375, 1024, 512, False, False),
+        r4("mmr4_ext_1x8x375x1024x512_ty1", 375, 1024, 512, False, True),
+        r4("mmr4_cw_1x8x375x1024x1024", 375, 1024, 1024, True, False),
+        r4("mmr4_cw_1x8x375x1024x512", 375, 1024, 512, True, False),
+        r4("mmr4_cw_1x8x375x1024x512_ty1", 375, 1024, 512, True, True),
+        r4("mmr4_attnk_1x8x375x64x375", 375, 64, 375, False, False),
+        r4("mmr4_attnv_1x8x375x375x64", 375, 375, 64, False, False),
+    ]
+
+
 def campaign() -> list[dict[str, Any]]:
     cases = []
     shapes = [(1, channels, 1, 1) for channels in
@@ -1093,6 +1135,7 @@ def campaign() -> list[dict[str, Any]]:
     cases.extend(boundary_conversions())
     cases.extend(class4_norms())
     cases.extend(class11_layout())
+    cases.extend(class9_matmul())
     cases.extend(exp_scaled_chain(channels) for channels in (64, 512))
     names = [item["name"] for item in cases]
     if len(names) != len(set(names)):
