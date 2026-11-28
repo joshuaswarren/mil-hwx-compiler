@@ -390,9 +390,7 @@ static BOOL concatPlan(ANEGraphOperation *operation,
                 @"H13 concat result extents off the axis must match the sources",
                 operation, @"h13.invalid-concat-shape");
     }
-    return reject(diagnostics,
-        @"H13 has no concat encoder: every decoded H13 program writes one output surface from one input or a broadcast pair, and the binding ABI carries one contiguous slice per binding, so joining independent sources into one buffer needs a data-movement program the decoded corpus does not hold",
-        operation, @"h13.unsupported-concat");
+    return YES;
 }
 
 /// A MIL transpose resolves to one of three host-side forms: a free alias
@@ -2151,6 +2149,36 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
         return YES;
     }
 
+    if ([name isEqualToString:@"concat"]) {
+        NSArray<ANEGraphValue *> *sources = concatSources(operation);
+        long long axis = 0;
+        if (!sources || sources.count != 2 || !operation.results.count ||
+            !int32TensorScalar(operation.operands[@"axis"].value, &axis))
+            return reject(diagnostics,
+                @"H13 concat covers only two-source tuples",
+                operation, @"h13.unsupported-concat");
+        if (axis < 0)
+            axis += (long long)sources[0].type.shape.count;
+        ane::h13::H13ConcatShape concat{};
+        concat.axis = static_cast<std::uint8_t>(axis);
+        if (!layoutNormalizeCHW(sources[0].type.shape, &concat.inChannels,
+                              &concat.inHeight, &concat.inWidth) ||
+            !layoutNormalizeCHW(sources[1].type.shape, &concat.in2Channels,
+                              &concat.in2Height, &concat.in2Width) ||
+            !layoutNormalizeCHW(operation.results[0].type.shape,
+                              &concat.outChannels, &concat.outHeight,
+                              &concat.outWidth) ||
+            !ane::h13::supportsConcatOp(concat))
+            return reject(diagnostics,
+                @"H13 concat is outside the decoded concat envelope",
+                operation, @"h13.unsupported-concat");
+        program = ane::h13::encodeConcatOp(concat);
+        *inputsOut = sources;
+        *constantsOut = nil;
+        *manifestOperationOut = name;
+        return YES;
+    }
+
     if ([name isEqualToString:@"reshape"] ||
         [name isEqualToString:@"expand_dims"] ||
         [name isEqualToString:@"squeeze"]) {
@@ -3183,8 +3211,9 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             }
             continue;
         }
-        if ([name isEqualToString:@"concat"])
-            return concatPlan(candidate, diagnostics);
+        if ([name isEqualToString:@"concat"] &&
+            !concatPlan(candidate, diagnostics))
+            return NO;
 
         if ([name isEqualToString:@"transpose"]) {
             H13TransposeViewPlan plan{};
@@ -4090,6 +4119,8 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                 [operation.operationName isEqualToString:@"reshape"] ||
                 [operation.operationName isEqualToString:@"expand_dims"] ||
                 [operation.operationName isEqualToString:@"squeeze"];
+            BOOL concatParity =
+                [operation.operationName isEqualToString:@"concat"];
             if (tiled) {
                 // The tile program reads its whole input surface and writes
                 // its whole output surface in one program, so both slice
@@ -4380,6 +4411,8 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                         ? @"apple-parity-transpose"
                         : sliceParity
                         ? @"apple-parity-slice"
+                        : concatParity
+                        ? @"apple-parity-concat"
                         : layoutParity
                         ? @"apple-parity-layout"
                         : tiled
