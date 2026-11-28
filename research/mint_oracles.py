@@ -1144,6 +1144,9 @@ def class12_norms() -> list[dict[str, Any]]:
     # one at a time around the 32-cap hypothesis.
     ladder += [(1, 32, 64, 64), (1, 256, 64, 64), (1, 64, 16, 256),
                (1, 64, 256, 16)]
+    # H-sweep at fixed C=64,W=32 separates tile-count vs raw-H regimes
+    # in t0/0x34 (see class-12 handoff "REMAINING").
+    ladder += [(1, 64, h, 32) for h in (8, 32, 128, 1024)]
     cases = []
     for shape in ladder:
         for operation in ("softmax", "layer_norm"):
