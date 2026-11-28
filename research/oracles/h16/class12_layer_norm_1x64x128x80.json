@@ -8,7 +8,7 @@
       "h16"
     ],
     "decoder_sha256": "789f5df961cd62d19199539718cbf7b4c4ff6fed93b761358eb4d050f320fb11",
-    "driver_sha256": "1cb03662354029fa0a5ade3461851b28ff07211485451f2df4c4953ede8fbed7",
+    "driver_sha256": "e4db56db2be8eea5b332c5de3b76fec1cfdac8d9ec05688f1de56ad319ff1fd1",
     "host": "MacStudio.local",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "tool": "/tmp/h13-oracle/bin/ane-compile-hwx",
@@ -78,7 +78,7 @@
   "error": null,
   "family": "class12_norm",
   "hwx_bytes": 49152,
-  "hwx_sha256": "ed969d18dd66bf6c7caaa2f635f02ea00248f2483ff7897391c4eae68f815f79",
+  "hwx_sha256": "bd7d2737a47eb656b96f99f9a60137dfdce287f12626854cbeb9baac12b4eef7",
   "kernel_section": null,
   "mil": "program(1.3)\n[buildInfo = dict<string, string>({})]\n{\n  func main<ios18>(tensor<fp16, [1, 64, 128, 80]> x) {\n    tensor<int32, [3]> axes = const()[name = string(\"axes\"), val = tensor<int32, [3]>([1, 2, 3])];\n    tensor<fp16, [1, 64, 128, 80]> y = layer_norm(x = x, axes = axes, epsilon = fp32(0.00001))[name = string(\"y\")];\n  } -> (y);\n}\n",
   "parameters": {
@@ -263,7 +263,7 @@
     }
   ],
   "schema_version": 1,
-  "source_commit": "fdd22e3c41678a17cc8ad782fc7c60ffd8a59281",
+  "source_commit": "2ee0fd185d456980ad6a87712d566747de5bb5d7",
   "target": "h16",
   "task_decode_errors": 0,
   "task_descriptors": [

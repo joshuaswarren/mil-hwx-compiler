@@ -1157,6 +1157,16 @@ def class12_norms() -> list[dict[str, Any]]:
     # (H,W) splits around the 375x80 anomaly: isolate whether t0/0x34
     # reads H, W, or the largest non-W dim in the spill form.
     ladder += [(1, 64, 256, 80), (1, 64, 375, 32), (1, 64, 128, 80)]
+    # Anomaly-window edges at C=64,W=80: t0/0x34=max(C,H) observed only
+    # for max(C,H) in {256,375} with W>32, and reverts to 32 at 512.
+    # 192 pins the lower edge, 384/512 the upper edge.
+    ladder += [(1, 64, h, 80) for h in (192, 384, 512)]
+    # Window confirmed [256,384] at W=80: 448 pins the upper edge;
+    # W=64/48 at H=384 pin whether the col gate is >32 or >=64.
+    ladder += [(1, 64, 448, 80), (1, 64, 384, 64), (1, 64, 384, 48)]
+    # 448 still spills, 512 reverts: 500 pins the upper edge to the
+    # 512 line or below it.
+    ladder += [(1, 64, 500, 80), (1, 64, 511, 80)]
     cases = []
     for shape in ladder:
         for operation in ("softmax", "layer_norm"):
