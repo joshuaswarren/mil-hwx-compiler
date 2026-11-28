@@ -1210,6 +1210,13 @@ def class12_norms() -> list[dict[str, Any]]:
         # Boundary is H>=128 at W=32 - but H*W>=4096 also fires at
         # 128x32. 256x128x16 (H*W=2048) separates the two rules.
         (1, 256, 128, 16),
+        # Softmax arity (5 vs 6 tasks): W<=40 threshold between
+        # 983,040 (6) and 1,048,576 (5) elems; W>40 threshold between
+        # 786,432 (6) and 983,040 (5). Probes bisect both.
+        (1, 64, 192, 64),   # 786,432 elems, W=64>40 -> 6 iff thresh>786k
+        (1, 64, 224, 64),   # 917,504 elems, W=64>40
+        (1, 128, 224, 32),  # 917,504 elems, W=32 -> 6 iff thresh>917k
+        (1, 128, 272, 32),  # 1,114,112 elems, W=32 -> 5
     ]
     cases = []
     for shape in ladder:
