@@ -1986,7 +1986,10 @@ Program encodeConcatOp(H13ConcatShape shape) {
                                        source->outChannels,
                                        source->outHeight,
                                        source->outWidth}, false);
-    program.taskSurfaceChannels = {5, 6, 4, 7};
+    // The oracle's file-order binding matches the runtime surface table:
+    // x on 5, z on 6, the result on 4 — so the channel permutation is
+    // the identity and the emitted fields replay the captured words.
+    program.taskSurfaceChannels = {4, 5, 6, 7};
     return program;
 }
 

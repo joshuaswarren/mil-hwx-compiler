@@ -66,7 +66,7 @@ def reconstruct_task(td):
 SURFACE_REMAP = {5: 4, 4: 5}
 
 
-def capture_stream(record):
+def capture_stream(record, remap=SURFACE_REMAP):
     stream = bytearray()
     offset = 0
     for td in record["task_descriptors"]:
@@ -78,9 +78,9 @@ def capture_stream(record):
         linked[0] = (linked[0] & ~0x00FF0000) | 0x00400000
         for shift in (0, 6, 12):
             channel = (linked[8] >> shift) & 0x1F
-            if channel in SURFACE_REMAP:
+            if channel in remap:
                 linked[8] = (linked[8] & ~(0x1F << shift)) | \
-                    (SURFACE_REMAP[channel] << shift)
+                    (remap[channel] << shift)
         stream[offset:offset + len(blob)] = struct.pack(
             f"<{len(linked)}I", *linked)
         offset = words[7]
@@ -228,9 +228,8 @@ with tempfile.TemporaryDirectory() as tmp:
     compile_source(root, "pad", pad_parakeet,
                    expected_code="h13.unsupported-pad")
 
-    # Red: concat is a 2-input data-movement program in Apple's corpus
-    # (minted oracles). Until the apple-parity-concat encoder lands this
-    # still rejects at h13.unsupported-concat.
+    # Concat binds its three surfaces file-order (x:5, z:6, out:4), so
+    # the emitted channel fields replay the captured words with no remap.
     for axis, stem in ((2, "layout_concat_ax2_1x375x512x2"),
                        (0, "layout_concat_ax0_1x375x512x2"),
                        (1, "layout_concat_ax1_1x375x512x2")):
@@ -253,6 +252,7 @@ with tempfile.TemporaryDirectory() as tmp:
         oracle = json.loads(
             (ROOT / "research/oracles/h13" / f"{stem}.json").read_text())
         assert anec_task_stream(out / "program-0.anec") == \
-            capture_stream(oracle), f"concat ax{axis} task stream != oracle"
+            capture_stream(oracle, remap={}), \
+            f"concat ax{axis} task stream != oracle"
 
     print("parakeet class-11 layout lowering: PASS")
