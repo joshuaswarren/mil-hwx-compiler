@@ -1925,6 +1925,7 @@ bool supportsLayoutOp(H13LayoutShape shape) {
 const H13ConcatTemplate *concatTemplate(H13ConcatShape shape) {
     for (const auto &candidate : kConcatTasks)
         if (candidate.axis == shape.axis &&
+            candidate.interleave == shape.interleave &&
             candidate.inChannels == shape.inChannels &&
             candidate.inHeight == shape.inHeight &&
             candidate.inWidth == shape.inWidth &&

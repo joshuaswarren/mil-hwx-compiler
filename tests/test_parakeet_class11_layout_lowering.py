@@ -230,9 +230,11 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Concat binds its three surfaces file-order (x:5, z:6, out:4), so
     # the emitted channel fields replay the captured words with no remap.
-    for axis, stem in ((2, "layout_concat_ax2_1x375x512x2"),
-                       (0, "layout_concat_ax0_1x375x512x2"),
-                       (1, "layout_concat_ax1_1x375x512x2")):
+    for axis, interleave, tasks, stem in (
+            (2, "false", 2, "layout_concat_ax2_1x375x512x2"),
+            (0, "false", 2, "layout_concat_ax0_1x375x512x2"),
+            (1, "false", 2, "layout_concat_ax1_1x375x512x2"),
+            (2, "true", 3, "layout_concat_ax2_il_1x375x512x2")):
         extent = {0: 2, 1: 750, 2: 1024}[axis]
         shape = [1, 375, 512]
         out_shape = list(shape)
@@ -242,17 +244,18 @@ with tempfile.TemporaryDirectory() as tmp:
 {{
   func main<ios18>(tensor<fp16, [1, 375, 512]> x, tensor<fp16, [1, 375, 512]> z) {{
     tensor<int32, []> ax = const()[name = string("ax"), val = tensor<int32, []>({axis})];
-    tensor<bool, []> il = const()[name = string("il"), val = tensor<bool, []>(false)];
+    tensor<bool, []> il = const()[name = string("il"), val = tensor<bool, []>({interleave})];
     tensor<fp16, [{', '.join(map(str, out_shape))}]> y = concat(axis = ax, interleave = il, values = (x, z))[name = string("y")];
   }} -> (y);
 }}
 """
-        manifest, out = compile_source(root, f"concat_ax{axis}", mil)
-        parity_program(manifest, "concat", "apple-parity-concat", 2)
+        tag = f"concat_ax{axis}" + ("_il" if interleave == "true" else "")
+        manifest, out = compile_source(root, tag, mil)
+        parity_program(manifest, "concat", "apple-parity-concat", tasks)
         oracle = json.loads(
             (ROOT / "research/oracles/h13" / f"{stem}.json").read_text())
         assert anec_task_stream(out / "program-0.anec") == \
             capture_stream(oracle, remap={}), \
-            f"concat ax{axis} task stream != oracle"
+            f"{tag} task stream != oracle"
 
     print("parakeet class-11 layout lowering: PASS")

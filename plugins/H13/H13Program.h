@@ -402,10 +402,12 @@ bool supportsLayoutOp(H13LayoutShape shape);
 /// Encodes the captured task stream; the constant section is all-zero.
 ane::h13::Program encodeLayoutOp(H13LayoutShape shape);
 
-/// One decoded 2-task concat program: the axis and the three CHW surfaces
-/// (first input, second input, output) select the verbatim replay row.
+/// One decoded concat program: the axis, the interleave flag and the
+/// three CHW surfaces (first input, second input, output) select the
+/// verbatim replay row — 2 tasks non-interleaved, 3 interleaved.
 struct H13ConcatShape {
     std::uint8_t axis = 0;
+    std::uint8_t interleave = 0;
     std::uint32_t inChannels = 1;
     std::uint32_t inHeight = 1;
     std::uint32_t inWidth = 1;

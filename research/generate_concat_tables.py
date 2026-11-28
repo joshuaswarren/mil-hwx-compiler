@@ -37,7 +37,7 @@ def reconstruct_task(td):
 
 def derive(path):
     match = AXIS.match(path.name)
-    if not match or "_il_" in path.name:
+    if not match:
         return None
     record = json.loads(path.read_text())
     if record.get("error") or not record.get("task_descriptors"):
@@ -57,6 +57,7 @@ def derive(path):
         raise SystemExit(f"{path.name}: constant section is not all-zero")
     return {
         "axis": int(match.group(1)),
+        "interleave": "_il_" in path.name,
         "words": words,
         "sizes": [len(t) for t in tasks],
         "constant_bytes": const["size"],
@@ -93,6 +94,7 @@ def main():
            "",
            "struct H13ConcatTemplate {",
            "    std::uint8_t axis;",
+           "    std::uint8_t interleave;",
            "    std::uint32_t inChannels, inHeight, inWidth;",
            "    std::uint32_t in2Channels, in2Height, in2Width;",
            "    std::uint32_t outChannels, outHeight, outWidth;",
@@ -115,9 +117,10 @@ def main():
         in2_c, in2_h, in2_w = entry["in2"]
         out_c, out_h, out_w = entry["out"]
         table.append(
-            "    {%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, std::size(%s), "
-            "%d, %s, std::size(%s)},"
-            % (entry["axis"], in_c, in_h, in_w, in2_c, in2_h, in2_w,
+            "    {%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, "
+            "std::size(%s), %d, %s, std::size(%s)},"
+            % (entry["axis"], int(entry["interleave"]),
+               in_c, in_h, in_w, in2_c, in2_h, in2_w,
                out_c, out_h, out_w, wname, wname, entry["constant_bytes"],
                sname, sname))
     out.append("static const H13ConcatTemplate kConcatTasks[] = {")

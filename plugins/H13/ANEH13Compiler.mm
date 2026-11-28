@@ -160,6 +160,28 @@ static BOOL int32TensorScalar(ANEGraphValue *value, long long *result) {
     return int32Literal(literal.callArguments[0].value, result);
 }
 
+static BOOL boolTensorScalar(ANEGraphValue *value, BOOL *result) {
+    if (!value || ![value.producer.operationName isEqualToString:@"const"] ||
+        value.producer.arguments.count ||
+        value.type.kind != ANEValueTypeKindTensor || value.type.shape.count ||
+        value.type.elementType != ANEElementTypeBool) return NO;
+    ANEGraphArgument *literal = value.producer.attributes[@"val"];
+    if (literal.kind != ANEGraphArgumentKindCall ||
+        ![literal.calleeValueType isEqualToValueType:value.type] ||
+        literal.callArguments.count != 1) return NO;
+    ANEGraphArgument *element = literal.callArguments[0].value;
+    if (element.kind != ANEGraphArgumentKindBoolean) return NO;
+    if ([element.text isEqualToString:@"true"]) {
+        *result = YES;
+        return YES;
+    }
+    if ([element.text isEqualToString:@"false"]) {
+        *result = NO;
+        return YES;
+    }
+    return NO;
+}
+
 static NSArray<NSNumber *> *int32TensorElements(ANEGraphValue *value) {
     if (!value || ![value.producer.operationName isEqualToString:@"const"] ||
         value.producer.arguments.count ||
@@ -2161,6 +2183,18 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             axis += (long long)sources[0].type.shape.count;
         ane::h13::H13ConcatShape concat{};
         concat.axis = static_cast<std::uint8_t>(axis);
+        ANEGraphArgument *interleaveArg = operation.operands[@"interleave"];
+        if (interleaveArg.kind == ANEGraphArgumentKindBoolean) {
+            concat.interleave =
+                [interleaveArg.text isEqualToString:@"true"] ? 1 : 0;
+        } else if (interleaveArg.value) {
+            BOOL interleave = NO;
+            if (!boolTensorScalar(interleaveArg.value, &interleave))
+                return reject(diagnostics,
+                    @"H13 concat interleave is not a static bool",
+                    operation, @"h13.unsupported-concat");
+            concat.interleave = interleave ? 1 : 0;
+        }
         if (!layoutNormalizeCHW(sources[0].type.shape, &concat.inChannels,
                               &concat.inHeight, &concat.inWidth) ||
             !layoutNormalizeCHW(sources[1].type.shape, &concat.in2Channels,
