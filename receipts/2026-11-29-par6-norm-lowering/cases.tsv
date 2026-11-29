@@ -1,0 +1,24 @@
+layernorm_1x512_a1	aten.layer_norm	[1, 512] axes=[1]
+layernorm_1x1024_a1	aten.layer_norm	[1, 1024] axes=[1]
+layernorm_2x1024_a1	aten.layer_norm	[2, 1024] axes=[1]
+layernorm_8x128x1024_a2	aten.layer_norm	[8, 128, 1024] axes=[2]
+layernorm_4x16x1024_a2	aten.layer_norm	[4, 16, 1024] axes=[2]
+layernorm_1x512x1x1_a1	aten.layer_norm	[1, 512, 1, 1] axes=[1]
+layernorm_2x37x96_a2	aten.layer_norm	[2, 37, 96] axes=[2]
+layernorm_8x128x64x64_a2-3	aten.layer_norm	[8, 128, 64, 64] axes=[2, 3]
+layernorm_affine_8x128x1024	aten.layer_norm(affine)	[8, 128, 1024] axes=[2] + gamma/beta
+rmsnorm_1x1024_a1	aten.rms_norm	[1, 1024] axes=[1]
+rmsnorm_8x128x1024_a2	aten.rms_norm	[8, 128, 1024] axes=[2]
+rmsnorm_2x37x96_a2	aten.rms_norm	[2, 37, 96] axes=[2]
+rmsnorm_w_8x128x1024	aten.rms_norm(weight)	[8, 128, 1024] axes=[2] + weight
+batchnorm_affine_8x128x1024	aten.batch_norm(folded)	[8, 128, 1024] affine x*s+b
+batchnorm_affine_1x512x1x1	aten.batch_norm(folded)	[1, 512, 1, 1] affine x*s+b
+batchnorm_stats_8x128x1024	aten.batch_norm(stats)	[8, 128, 1024] reduce over [0,1]
+ctl_mul_bc_1024	control	ctl_mul_bc_1024
+ctl_add_bc_1024	control	ctl_add_bc_1024
+ctl_mul_scalar	control	ctl_mul_scalar
+ctl_square_1024	control	ctl_square_1024
+ctl_rsqrt_1024	control	ctl_rsqrt_1024
+ctl_mul_bc_rank4	control	[8,128,64,64]x[64,64]
+ctl_mul_bc_pad1	control	[8,128,1024]x[1,1,1024]
+ctl_mul_chan4d	control	[1,512,8,8]x[512]

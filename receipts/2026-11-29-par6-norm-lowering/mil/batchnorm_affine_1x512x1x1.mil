@@ -1,0 +1,8 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [1, 512, 1, 1]> a, tensor<fp16, [512]> s, tensor<fp16, [512]> b) {
+    tensor<fp16, [1, 512, 1, 1]> sc = mul(x = a, y = s)[name = string("sc")];
+    tensor<fp16, [1, 512, 1, 1]> y = add(x = sc, y = b)[name = string("y")];
+  } -> (y);
+}

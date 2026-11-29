@@ -1,0 +1,25 @@
+case	op	shape	rc	result	diagnostic
+layernorm_1x512_a1	aten.layer_norm	[1, 512] axes=[1]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+layernorm_1x1024_a1	aten.layer_norm	[1, 1024] axes=[1]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+layernorm_2x1024_a1	aten.layer_norm	[2, 1024] axes=[1]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+layernorm_8x128x1024_a2	aten.layer_norm	[8, 128, 1024] axes=[2]	65	FAIL	error [h16g.schedule.sram-overflow]: planned SRAM 6291456 exceeds 2097152
+layernorm_4x16x1024_a2	aten.layer_norm	[4, 16, 1024] axes=[2]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+layernorm_1x512x1x1_a1	aten.layer_norm	[1, 512, 1, 1] axes=[1]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+layernorm_2x37x96_a2	aten.layer_norm	[2, 37, 96] axes=[2]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+layernorm_8x128x64x64_a2-3	aten.layer_norm	[8, 128, 64, 64] axes=[2, 3]	65	FAIL	error [h16g.schedule.sram-overflow]: planned SRAM 25165824 exceeds 2097152
+layernorm_affine_8x128x1024	aten.layer_norm(affine)	[8, 128, 1024] axes=[2] + gamma/beta	65	FAIL	error [h16g.schedule.sram-overflow]: planned SRAM 6291456 exceeds 2097152
+rmsnorm_1x1024_a1	aten.rms_norm	[1, 1024] axes=[1]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+rmsnorm_8x128x1024_a2	aten.rms_norm	[8, 128, 1024] axes=[2]	65	FAIL	error [h16g.schedule.sram-overflow]: planned SRAM 2099200 exceeds 2097152
+rmsnorm_2x37x96_a2	aten.rms_norm	[2, 37, 96] axes=[2]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+rmsnorm_w_8x128x1024	aten.rms_norm(weight)	[8, 128, 1024] axes=[2] + weight	65	FAIL	error [h16g.schedule.sram-overflow]: planned SRAM 2101248 exceeds 2097152
+batchnorm_affine_8x128x1024	aten.batch_norm(folded)	[8, 128, 1024] affine x*s+b	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+batchnorm_affine_1x512x1x1	aten.batch_norm(folded)	[1, 512, 1, 1] affine x*s+b	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+batchnorm_stats_8x128x1024	aten.batch_norm(stats)	[8, 128, 1024] reduce over [0,1]	65	FAIL	error [h16g.schedule.sram-overflow]: planned SRAM 2101248 exceeds 2097152
+ctl_mul_bc_1024	control	ctl_mul_bc_1024	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires matching external fp16 NCHW tensors
+ctl_add_bc_1024	control	ctl_add_bc_1024	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires matching external fp16 NCHW tensors
+ctl_mul_scalar	control	ctl_mul_scalar	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires two inputs, one output, and one hardware task
+ctl_square_1024	control	ctl_square_1024	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires two inputs, one output, and one hardware task
+ctl_rsqrt_1024	control	ctl_rsqrt_1024	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires two inputs, one output, and one hardware task
+ctl_mul_bc_rank4	control	[8,128,64,64]x[64,64]	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires matching external fp16 NCHW tensors
+ctl_mul_bc_pad1	control	[8,128,1024]x[1,1,1024]	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires matching external fp16 NCHW tensors
+ctl_mul_chan4d	control	[1,512,8,8]x[512]	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires matching external fp16 NCHW tensors

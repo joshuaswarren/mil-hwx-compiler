@@ -1,0 +1,25 @@
+case	op	shape	rc	result	diagnostic
+layernorm_1x512_a1	aten.layer_norm	[1, 512] axes=[1]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+layernorm_1x1024_a1	aten.layer_norm	[1, 1024] axes=[1]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+layernorm_2x1024_a1	aten.layer_norm	[2, 1024] axes=[1]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+layernorm_8x128x1024_a2	aten.layer_norm	[8, 128, 1024] axes=[2]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+layernorm_4x16x1024_a2	aten.layer_norm	[4, 16, 1024] axes=[2]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+layernorm_1x512x1x1_a1	aten.layer_norm	[1, 512, 1, 1] axes=[1]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+layernorm_2x37x96_a2	aten.layer_norm	[2, 37, 96] axes=[2]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+layernorm_8x128x64x64_a2-3	aten.layer_norm	[8, 128, 64, 64] axes=[2, 3]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+layernorm_affine_8x128x1024	aten.layer_norm(affine)	[8, 128, 1024] axes=[2] + gamma/beta	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'layer_norm'
+rmsnorm_1x1024_a1	aten.rms_norm	[1, 1024] axes=[1]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+rmsnorm_8x128x1024_a2	aten.rms_norm	[8, 128, 1024] axes=[2]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+rmsnorm_2x37x96_a2	aten.rms_norm	[2, 37, 96] axes=[2]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+rmsnorm_w_8x128x1024	aten.rms_norm(weight)	[8, 128, 1024] axes=[2] + weight	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+batchnorm_affine_8x128x1024	aten.batch_norm(folded)	[8, 128, 1024] affine x*s+b	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+batchnorm_affine_1x512x1x1	aten.batch_norm(folded)	[1, 512, 1, 1] affine x*s+b	0	PASS	compiled target=H18 artifacts=2 format=hwx output=/home/joshuawarren/scratch/T3/par6-wt/receipts/2026-11-29-par6-norm-lowering/out-H18-batchnorm_affine_1x512x1x1
+batchnorm_stats_8x128x1024	aten.batch_norm(stats)	[8, 128, 1024] reduce over [0,1]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'reduce_mean'
+ctl_mul_bc_1024	control	ctl_mul_bc_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_add_bc_1024	control	ctl_add_bc_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_mul_scalar	control	ctl_mul_scalar	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_square_1024	control	ctl_square_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_rsqrt_1024	control	ctl_rsqrt_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_mul_bc_rank4	control	[8,128,64,64]x[64,64]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_mul_bc_pad1	control	[8,128,1024]x[1,1,1024]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_mul_chan4d	control	[1,512,8,8]x[512]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope

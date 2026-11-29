@@ -1,0 +1,8 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [2, 37, 96]> a) {
+    tensor<int32, [1]> axes = const()[name = string("axes"), val = tensor<int32, [1]>([2])];
+    tensor<fp16, [2, 37, 96]> y = layer_norm(x = a, axes = axes, epsilon = fp32(0.00001))[name = string("y")];
+  } -> (y);
+}
