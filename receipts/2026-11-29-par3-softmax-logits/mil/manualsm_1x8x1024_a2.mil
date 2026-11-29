@@ -1,0 +1,16 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [1, 8, 1024]> a) {
+    bool f = const()[name = string("f"), val = bool(false)];
+    bool t = const()[name = string("t"), val = bool(true)];
+    tensor<int32, [1]> ax = const()[name = string("ax"), val = tensor<int32, [1]>([2])];
+    bool kd = const()[name = string("kd"), val = bool(true)];
+    tensor<fp16, [1, 8, 1]> mx = reduce_max(x = a, axes = ax, keep_dims = kd)[name = string("mx")];
+    tensor<fp16, [1, 8, 1024]> c = sub(x = a, y = mx)[name = string("c")];
+    tensor<fp16, [1, 8, 1024]> e = exp(x = c)[name = string("e")];
+    tensor<fp16, [1, 8, 1]> s = reduce_sum(x = e, axes = ax, keep_dims = kd)[name = string("s")];
+    tensor<fp16, [1, 8, 1]> r = reciprocal(x = s)[name = string("r")];
+    tensor<fp16, [1, 8, 1024]> y = mul(x = e, y = r)[name = string("y")];
+  } -> (y);
+}

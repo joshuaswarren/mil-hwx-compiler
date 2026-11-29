@@ -1,0 +1,25 @@
+softmax_1x512_a1	aten.softmax	[1, 512] axis=1
+softmax_1x1024_a1	aten.softmax	[1, 1024] axis=1
+softmax_2x1024_a1	aten.softmax	[2, 1024] axis=1
+softmax_1x8x1024_a2	aten.softmax	[1, 8, 1024] axis=2
+softmax_8x128x1024_a2	aten.softmax	[8, 128, 1024] axis=2
+softmax_4x16x1024_a2	aten.softmax	[4, 16, 1024] axis=2
+softmax_1x512x1x1_a1	aten.softmax	[1, 512, 1, 1] axis=1
+softmax_4x8x128x64_a3	aten.softmax	[4, 8, 128, 64] axis=3
+softmax_1x37x96_a2	aten.softmax	[1, 37, 96] axis=2
+logsoftmax_1x1024_a1	aten.log_softmax	[1, 1024] axis=1
+logsoftmax_8x128x1024_a2	aten.log_softmax	[8, 128, 1024] axis=2
+logsoftmax_1x37x96_a2	aten.log_softmax	[1, 37, 96] axis=2
+crossentropy_1x1024_a1	aten.cross_entropy	[1, 1024] axis=1 onehot
+crossentropy_8x1024_a1	aten.cross_entropy	[8, 1024] axis=1 onehot
+crossentropy_8x128x1024_a2	aten.cross_entropy	[8, 128, 1024] axis=2 onehot
+manualsm_1x512_a1	manual softmax chain	[1, 512] axis=1
+manualsm_1x8x1024_a2	manual softmax chain	[1, 8, 1024] axis=2
+ctl_add_1024	control	ctl_add_1024
+ctl_exp_1024	control	ctl_exp_1024
+ctl_log_1024	control	ctl_log_1024
+ctl_recip_1024	control	ctl_recip_1024
+ctl_rsum_1024	control	ctl_rsum_1024
+ctl_rmean_1024	control	ctl_rmean_1024
+ctl_rmax_1024	control	ctl_rmax_1024
+ctl_sub_bc_1024	control	ctl_sub_bc_1024

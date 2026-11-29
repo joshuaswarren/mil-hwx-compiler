@@ -1,0 +1,11 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [1, 37, 96]> a) {
+    bool f = const()[name = string("f"), val = bool(false)];
+    bool t = const()[name = string("t"), val = bool(true)];
+    int32 axis = const()[name = string("axis"), val = int32(2)];
+    tensor<fp16, [1, 37, 96]> p = softmax(x = a, axis = axis)[name = string("p")];
+    tensor<fp16, [1, 37, 96]> y = log(x = p)[name = string("y")];
+  } -> (y);
+}

@@ -1,0 +1,26 @@
+case	op	shape	rc	result	diagnostic
+softmax_1x512_a1	aten.softmax	[1, 512] axis=1	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+softmax_1x1024_a1	aten.softmax	[1, 1024] axis=1	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+softmax_2x1024_a1	aten.softmax	[2, 1024] axis=1	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+softmax_1x8x1024_a2	aten.softmax	[1, 8, 1024] axis=2	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+softmax_8x128x1024_a2	aten.softmax	[8, 128, 1024] axis=2	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+softmax_4x16x1024_a2	aten.softmax	[4, 16, 1024] axis=2	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+softmax_1x512x1x1_a1	aten.softmax	[1, 512, 1, 1] axis=1	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+softmax_4x8x128x64_a3	aten.softmax	[4, 8, 128, 64] axis=3	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+softmax_1x37x96_a2	aten.softmax	[1, 37, 96] axis=2	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+logsoftmax_1x1024_a1	aten.log_softmax	[1, 1024] axis=1	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+logsoftmax_8x128x1024_a2	aten.log_softmax	[8, 128, 1024] axis=2	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+logsoftmax_1x37x96_a2	aten.log_softmax	[1, 37, 96] axis=2	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+crossentropy_1x1024_a1	aten.cross_entropy	[1, 1024] axis=1 onehot	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+crossentropy_8x1024_a1	aten.cross_entropy	[8, 1024] axis=1 onehot	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+crossentropy_8x128x1024_a2	aten.cross_entropy	[8, 128, 1024] axis=2 onehot	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'softmax'
+manualsm_1x512_a1	manual softmax chain	[1, 512] axis=1	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'reduce_max'
+manualsm_1x8x1024_a2	manual softmax chain	[1, 8, 1024] axis=2	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'reduce_max'
+ctl_add_1024	control	ctl_add_1024	0	PASS	compiled target=H18 artifacts=1 format=hwx output=/home/joshuawarren/scratch/T3/par3-wt/receipts/2026-11-29-par3-softmax-logits/out-H18-ctl_add_1024
+ctl_exp_1024	control	ctl_exp_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_log_1024	control	ctl_log_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_recip_1024	control	ctl_recip_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+ctl_rsum_1024	control	ctl_rsum_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'reduce_sum'
+ctl_rmean_1024	control	ctl_rmean_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'reduce_mean'
+ctl_rmax_1024	control	ctl_rmax_1024	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'reduce_max'
+ctl_sub_bc_1024	control	ctl_sub_bc_1024	0	PASS	compiled target=H18 artifacts=1 format=hwx output=/home/joshuawarren/scratch/T3/par3-wt/receipts/2026-11-29-par3-softmax-logits/out-H18-ctl_sub_bc_1024
