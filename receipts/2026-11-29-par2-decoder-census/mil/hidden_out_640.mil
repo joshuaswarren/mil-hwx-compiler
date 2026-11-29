@@ -1,0 +1,10 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [1, 640]> o, tensor<fp16, [1, 640]> c) {
+    bool f = const()[name = string("f"), val = bool(false)];
+    bool t = const()[name = string("t"), val = bool(true)];
+    tensor<fp16, [1, 640]> tc = tanh(x = c)[name = string("tc")];
+    tensor<fp16, [1, 640]> y = mul(x = o, y = tc)[name = string("y")];
+  } -> (y);
+}

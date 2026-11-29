@@ -1,0 +1,27 @@
+case	op	shape	rc	result	diagnostic
+embed_slice_8193x640	aten.embedding	table[8193,640] row via slice_by_index	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+lstm_l0_gemv	aten.addmm	[1,1280]x[1280,2560]+bias	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+lstm_l1_gemv	aten.addmm	[1,1280]x[1280,2560]+bias	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+projector	aten.addmm	[1,640]x[640,640]+bias	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+joint_head	aten.addmm	[1,640]x[640,8198]+bias	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+joint_vocab	aten.matmul	[1,640]x[640,8193]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+joint_dur	aten.matmul	[1,640]x[640,5]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+sigmoid_1x2560	aten.sigmoid	[1, 2560] gate	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+sigmoid_1x640	aten.sigmoid	[1, 640] gate	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+tanh_1x2560	aten.tanh	[1, 2560] gate	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+tanh_1x640	aten.tanh	[1, 640] gate	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+cell_update_640	aten.mul+aten.add	c=f*c+i*g on [1,640]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+hidden_out_640	aten.mul+aten.tanh	h=o*tanh(c) on [1,640]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+joint_add_relu_640	aten.add+aten.relu	relu(enc[640]+pj[640])	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+joint_relu_c11	aten.relu	relu [1,640,1,1] {c,1,1}	0	PASS	compiled target=H18 artifacts=1 format=hwx output=/home/joshuawarren/scratch/T3/par2-wt/receipts/2026-11-29-par2-decoder-census/out-H18-joint_relu_c11
+joint_add_relu_c11	aten.add+aten.relu	[1,640,1,1] add then relu	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+argmax_vocab_rmax	aten.argmax(vocab)	reduce_max over [1,8193] (nearest form; argmax absent)	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'reduce_max'
+dur_slice_8198_5	aten.slice(duration)	[1,8198] -> [1,5] tail via slice_by_index	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+dur_argmax_rmax	aten.argmax(duration)	reduce_max over [1,5]	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'reduce_max'
+step_chain_l0	aten chain L0	emb640+h640 -> GEMV+bias -> sigmoid	65	FAIL	error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+mul_c11	aten.mul	[1, 640, 1, 1] same-shape	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+add_c11	aten.add	[1, 640, 1, 1] same-shape	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+sigmoid_c11	aten.sigmoid	[1, 640, 1, 1]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+tanh_c11	aten.tanh	[1, 640, 1, 1]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+cell_update_c11	aten.mul+aten.add	c=f*c+i*g on [1,640,1,1]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope
+joint_add_c11	aten.add	enc+pj on [1,640,1,1]	65	FAIL	error [h18.outside-parity-envelope]: H18 supports only the decoded fp16 elementwise, scalar-constant, and unary parity envelope

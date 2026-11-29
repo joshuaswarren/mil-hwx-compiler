@@ -1,0 +1,11 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [1, 8193]> a) {
+    bool f = const()[name = string("f"), val = bool(false)];
+    bool t = const()[name = string("t"), val = bool(true)];
+    tensor<int32, [1]> ax = const()[name = string("ax"), val = tensor<int32, [1]>([1])];
+    bool kd = const()[name = string("kd"), val = bool(false)];
+    tensor<fp16, [1, 1]> y = reduce_max(x = a, axes = ax, keep_dims = kd)[name = string("y")];
+  } -> (y);
+}

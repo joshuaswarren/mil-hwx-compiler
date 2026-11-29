@@ -1,0 +1,11 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [1, 1280]> a, tensor<fp16, [1280, 2560]> w, tensor<fp16, [2560]> bias) {
+    bool f = const()[name = string("f"), val = bool(false)];
+    bool t = const()[name = string("t"), val = bool(true)];
+    tensor<fp16, [1, 2560]> mm = matmul(transpose_x = f, transpose_y = f, x = a, y = w)[name = string("mm")];
+    tensor<fp16, [1, 2560]> mmb = add(x = mm, y = bias)[name = string("mmb")];
+    tensor<fp16, [1, 2560]> y = sigmoid(x = mmb)[name = string("y")];
+  } -> (y);
+}

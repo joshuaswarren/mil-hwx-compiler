@@ -1,0 +1,27 @@
+case	op	shape	rc	result	diagnostic
+embed_slice_8193x640	aten.embedding	table[8193,640] row via slice_by_index	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+lstm_l0_gemv	aten.addmm	[1,1280]x[1280,2560]+bias	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+lstm_l1_gemv	aten.addmm	[1,1280]x[1280,2560]+bias	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+projector	aten.addmm	[1,640]x[640,640]+bias	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+joint_head	aten.addmm	[1,640]x[640,8198]+bias	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+joint_vocab	aten.matmul	[1,640]x[640,8193]	65	FAIL	error [h16g.encode.illegal-square-matmul-form]: square matmul requires matching external fp16[1,N,N] tensors
+joint_dur	aten.matmul	[1,640]x[640,5]	65	FAIL	error [h16g.encode.illegal-square-matmul-form]: square matmul requires matching external fp16[1,N,N] tensors
+sigmoid_1x2560	aten.sigmoid	[1, 2560] gate	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+sigmoid_1x640	aten.sigmoid	[1, 640] gate	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+tanh_1x2560	aten.tanh	[1, 2560] gate	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+tanh_1x640	aten.tanh	[1, 640] gate	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+cell_update_640	aten.mul+aten.add	c=f*c+i*g on [1,640]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+hidden_out_640	aten.mul+aten.tanh	h=o*tanh(c) on [1,640]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+joint_add_relu_640	aten.add+aten.relu	relu(enc[640]+pj[640])	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+joint_relu_c11	aten.relu	relu [1,640,1,1] {c,1,1}	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU requires two inputs, one output, and one hardware task
+joint_add_relu_c11	aten.add+aten.relu	[1,640,1,1] add then relu	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+argmax_vocab_rmax	aten.argmax(vocab)	reduce_max over [1,8193] (nearest form; argmax absent)	65	FAIL	error [h16g.encode.illegal-reduction-form]: reduction requires external fp16 NCHW input, one constant axis, keep_dims=true, and a direct result
+dur_slice_8198_5	aten.slice(duration)	[1,8198] -> [1,5] tail via slice_by_index	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+dur_argmax_rmax	aten.argmax(duration)	reduce_max over [1,5]	65	FAIL	error [h16g.encode.illegal-reduction-form]: reduction requires external fp16 NCHW input, one constant axis, keep_dims=true, and a direct result
+step_chain_l0	aten chain L0	emb640+h640 -> GEMV+bias -> sigmoid	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+mul_c11	aten.mul	[1, 640, 1, 1] same-shape	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU operation or geometry has no decoded H16G packet
+add_c11	aten.add	[1, 640, 1, 1] same-shape	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU operation or geometry has no decoded H16G packet
+sigmoid_c11	aten.sigmoid	[1, 640, 1, 1]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+tanh_c11	aten.tanh	[1, 640, 1, 1]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+cell_update_c11	aten.mul+aten.add	c=f*c+i*g on [1,640,1,1]	65	FAIL	error [h16g.encode.unsupported-task-sequence]: decoded mixed form requires one fp16[1,64,4,192] input and ten tasks
+joint_add_c11	aten.add	enc+pj on [1,640,1,1]	65	FAIL	error [h16g.encode.illegal-binary-alu-form]: binary ALU operation or geometry has no decoded H16G packet

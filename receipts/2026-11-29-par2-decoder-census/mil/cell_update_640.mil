@@ -1,0 +1,11 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [1, 640]> gf, tensor<fp16, [1, 640]> gc, tensor<fp16, [1, 640]> gi, tensor<fp16, [1, 640]> gg) {
+    bool f = const()[name = string("f"), val = bool(false)];
+    bool t = const()[name = string("t"), val = bool(true)];
+    tensor<fp16, [1, 640]> fc = mul(x = gf, y = gc)[name = string("fc")];
+    tensor<fp16, [1, 640]> ig = mul(x = gi, y = gg)[name = string("ig")];
+    tensor<fp16, [1, 640]> y = add(x = fc, y = ig)[name = string("y")];
+  } -> (y);
+}
