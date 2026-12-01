@@ -228,12 +228,14 @@ inline void encodeAdd(std::uint8_t *out, const std::uint8_t *a,
     std::memcpy(out + addOffsets(2), addStream, sizeof(addStream));
     std::memcpy(out + addOffsets(3), addOperation, sizeof(addOperation));
     // The repack emits the old fixture's synthesized slot table (4,5,6); the
-    // task stream's own io records reference slots 6 (store, the 0x83109640 /
-    // 0x23009346 pair, same classes as the matvec's output ops), 7 (load,
-    // 0x2380934c) and 8 (second load, 0x24009444). Rebind them to the buffers:
-    // slot 6 -> buf4 (out), slot 7 -> buf5 (in a), slot 8 -> buf6 (in b).
+    // task stream's own io records reference slots 6/7/8, and the io record
+    // class (low bits) carries direction: 0x93xx = load, 0x94xx = store,
+    // 0x95xx = kern (proven: relu's 0x23009346/0x83109640 pair on slot6 is
+    // its input, matvec's 0x23009444/0x83119640 on slot6 is its output).
+    // Here slot 6 = 0x83109640/0x23009346 -> load buf5, slot 7 = 0x2380934c
+    // -> load buf6, slot 8 = 0x24009444 -> store buf4.
     writeWords(out + addOffsets(3) + 16,
-               {6, outputBuffer, 7, inputBuffer, 8, inputBuffer2});
+               {6, inputBuffer, 7, inputBuffer2, 8, outputBuffer});
     std::memcpy(out + addOffsets(4), addProcedure, sizeof(addProcedure));
     std::memcpy(out + addOffsets(5), addTdprop, sizeof(addTdprop));
 }

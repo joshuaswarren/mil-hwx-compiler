@@ -149,9 +149,10 @@ def main():
             a_off, b_off, _ = add_io_offsets(pack)
             assert add_surface(pack, a_off) == list(xh[elem:elem + W]), i
             assert add_surface(pack, b_off) == list(yh[elem:elem + W]), i
-            # sec4 binds the task stream's own slot refs: 6->out4 (store),
-            # 7->in5 (load), 8->in6 (load) - the m6 zero-store bug's fix.
-            assert add_sec4(pack) == (1, 0, 0, 3, 6, 4, 7, 5, 8, 6), i
+            # sec4 binds the task stream's own slot refs by io-record class:
+            # 6->in5 (0x93xx load), 7->in6 (0x93xx load), 8->out4 (0x94xx
+            # store) - the m6 zero-store bug's fix.
+            assert add_sec4(pack) == (1, 0, 0, 3, 6, 5, 7, 6, 8, 4), i
         print("add [2,512]+[2,512]: 4 packs, surfaces/runProg verified")
 
         # const-bias add: b surface is the const blob's (row,tile) slice.
