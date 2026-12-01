@@ -916,11 +916,16 @@ static BOOL compileH18GAdd(ANEGraphFunction *function, ANEGraphOperation *op,
                       op, @"h18g.unsupported-program");
     NSArray<NSNumber *> *aShape = a.type.shape, *bShape = b.type.shape;
     if (!fp16Tensor(a) || !fp16Tensor(b) || !fp16Tensor(op.results[0]) ||
-        aShape.count < 1 || aShape.count > 4 || ![aShape isEqualToArray:bShape])
+        aShape.count < 1 || aShape.count > 4 ||
+        ![aShape isEqualToArray:op.results[0].type.shape])
         return reject(diagnostics, @"H18G add requires same-shape fp16 operands",
                       op, @"h18g.unsupported-program");
     const NSUInteger columns = aShape.lastObject.unsignedIntegerValue;
-    if (!columns || columns % width)
+    // b broadcasts: same shape, or a rank-1 [columns] operand (the bias form).
+    const BOOL columnB = bShape.count == 1 &&
+        [bShape[0] isEqualToNumber:@(columns)];
+    if (!columns || columns % width ||
+        (!columnB && ![aShape isEqualToArray:bShape]))
         return reject(diagnostics, @"H18G add requires the last dimension to tile by 256",
                       op, @"h18g.unsupported-program");
     const NSUInteger tiles = columns / width;
@@ -931,20 +936,21 @@ static BOOL compileH18GAdd(ANEGraphFunction *function, ANEGraphOperation *op,
         return reject(diagnostics, @"H18G emits at most 64 programs per package",
                       op, @"h18g.unsupported-program");
     const NSUInteger tensorBytes = rows * columns * 2;
+    const NSUInteger bBytes = columnB ? columns * 2 : tensorBytes;
     const uint16_t *bBits = nullptr;
     NSData *bData;
     if (runtimeB) {
-        if (input.length != 2 * tensorBytes)
+        if (input.length != tensorBytes + bBytes)
             return reject(diagnostics, [NSString stringWithFormat:
                 @"H18G add requires %lu input bytes (both operand tensors, fp16 little-endian)",
-                (unsigned long)(2 * tensorBytes)], op, @"h18g.invalid-input");
+                (unsigned long)(tensorBytes + bBytes)], op, @"h18g.invalid-input");
     } else {
         if (input.length != tensorBytes)
             return reject(diagnostics, [NSString stringWithFormat:
                 @"H18G add requires %lu input bytes (one operand tensor, fp16 little-endian)",
                 (unsigned long)tensorBytes], op, @"h18g.invalid-input");
         bData = [ANEBlobResolver loadConstantForOperation:b.producer
-            expectedBytes:tensorBytes modelRoot:modelRoot diagnostics:diagnostics];
+            expectedBytes:bBytes modelRoot:modelRoot diagnostics:diagnostics];
         if (!bData) return NO;
         bBits = static_cast<const uint16_t *>(bData.bytes);
     }
@@ -955,10 +961,11 @@ static BOOL compileH18GAdd(ANEGraphFunction *function, ANEGraphOperation *op,
     for (NSUInteger row = 0; row < rows; ++row) {
         for (NSUInteger tile = 0; tile < tiles; ++tile) {
             const NSUInteger elem = row * columns + tile * width;
+            const NSUInteger bElem = columnB ? tile * width : elem;
             NSMutableData *pack = [NSMutableData dataWithLength:addPackBytes];
             encodeAdd(static_cast<uint8_t *>(pack.mutableBytes),
                       reinterpret_cast<const uint8_t *>(inBits + elem),
-                      reinterpret_cast<const uint8_t *>(bBase + elem));
+                      reinterpret_cast<const uint8_t *>(bBase + bElem));
             [payloads addObject:pack];
             NSMutableDictionary *program = [@{
                 @"file": [NSString stringWithFormat:@"program-%lu.anep",
@@ -971,7 +978,7 @@ static BOOL compileH18GAdd(ANEGraphFunction *function, ANEGraphOperation *op,
                 @"runProg": @{@"bufs": @(bufs), @"text": @(addText),
                               @"text_const": @(textConst)},
             } mutableCopy];
-            if (runtimeB) program[@"inputBByteOffset"] = @(tensorBytes + elem * 2);
+            if (runtimeB) program[@"inputBByteOffset"] = @(tensorBytes + bElem * 2);
             [programs addObject:program];
         }
     }

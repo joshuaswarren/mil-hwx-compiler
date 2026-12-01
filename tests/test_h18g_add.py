@@ -163,6 +163,32 @@ def main():
             assert "inputBByteOffset" not in program
         print("const-bias add: 4 packs, b = const slices, no inputBByteOffset")
 
+        # rank-1 [columns] const broadcasts across rows: [1,512] + [512]
+        # emits 2 packs whose b slices index the blob by tile only.
+        c1h = list(struct.unpack(
+            "<512e", struct.pack("<512e", *cv[:512])))
+        (root / "c1.bin").write_bytes(blob(struct.pack("<512e", *cv[:512])))
+        (root / "x1.fp16").write_bytes(struct.pack("<512e", *xv[:512]))
+        (root / "model.mil").write_text(f"""program(1.3)
+[buildInfo = dict<string, string>({{}})]
+{{
+  func main<ios18>(tensor<fp16, [1, 512]> x) {{
+    tensor<fp16, [512]> y2 = const()[name = string("c"), val = tensor<fp16, [512]>(BLOBFILE(path = string("@model_path/c1.bin"), offset = uint64(64)))];
+    tensor<fp16, [1, 512]> y = add(x = x, y = y2)[name = string("y")];
+  }} -> (y);
+}}
+""")
+        result = compile_h18g(compiler, root, "out-bcast", root / "x1.fp16")
+        assert result.returncode == 0, result.stderr
+        manifest = json.loads((root / "out-bcast" / "manifest.json").read_bytes())
+        assert len(manifest["programs"]) == 2
+        for program in manifest["programs"]:
+            tile = program["columnTile"]
+            pack = (root / "out-bcast" / program["file"]).read_bytes()
+            a_off, b_off, _ = add_io_offsets(pack)
+            assert add_surface(pack, b_off) == list(c1h[tile * W:(tile + 1) * W])
+        print("rank-1 [512] const broadcasts: 2 packs, b indexed by tile only")
+
         # biased linear [1,256] -> matvec + add-bias; add's in5 is the RNA
         # matvec output, in6 the bias payload.
         weights = struct.pack("<65536e", *(
