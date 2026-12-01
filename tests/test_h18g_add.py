@@ -79,6 +79,12 @@ def add_io_offsets(pack):
     return recs[nsec][2], recs[nsec + 1][2], recs[nsec + 2][2]
 
 
+def add_sec4(pack):
+    """section-4 (operation) header + slot->buffer binding words."""
+    off = struct.unpack_from("<Q", pack, 0x20 + 3 * 0x20 + 16)[0]
+    return struct.unpack_from("<10I", pack, off)
+
+
 def add_surface(pack, offset, n=W):
     return [struct.unpack_from("<e", pack, offset + i * PITCH)[0]
             for i in range(n)]
@@ -143,6 +149,9 @@ def main():
             a_off, b_off, _ = add_io_offsets(pack)
             assert add_surface(pack, a_off) == list(xh[elem:elem + W]), i
             assert add_surface(pack, b_off) == list(yh[elem:elem + W]), i
+            # sec4 binds the task stream's own slot refs: 6->out4 (store),
+            # 7->in5 (load), 8->in6 (load) - the m6 zero-store bug's fix.
+            assert add_sec4(pack) == (1, 0, 0, 3, 6, 4, 7, 5, 8, 6), i
         print("add [2,512]+[2,512]: 4 packs, surfaces/runProg verified")
 
         # const-bias add: b surface is the const blob's (row,tile) slice.

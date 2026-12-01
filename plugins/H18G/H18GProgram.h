@@ -227,6 +227,13 @@ inline void encodeAdd(std::uint8_t *out, const std::uint8_t *a,
     std::memcpy(out + addOffsets(1), addConst, sizeof(addConst));
     std::memcpy(out + addOffsets(2), addStream, sizeof(addStream));
     std::memcpy(out + addOffsets(3), addOperation, sizeof(addOperation));
+    // The repack emits the old fixture's synthesized slot table (4,5,6); the
+    // task stream's own io records reference slots 6 (store, the 0x83109640 /
+    // 0x23009346 pair, same classes as the matvec's output ops), 7 (load,
+    // 0x2380934c) and 8 (second load, 0x24009444). Rebind them to the buffers:
+    // slot 6 -> buf4 (out), slot 7 -> buf5 (in a), slot 8 -> buf6 (in b).
+    writeWords(out + addOffsets(3) + 16,
+               {6, outputBuffer, 7, inputBuffer, 8, inputBuffer2});
     std::memcpy(out + addOffsets(4), addProcedure, sizeof(addProcedure));
     std::memcpy(out + addOffsets(5), addTdprop, sizeof(addTdprop));
 }
