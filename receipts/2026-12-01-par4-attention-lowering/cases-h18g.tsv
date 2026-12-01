@@ -1,0 +1,34 @@
+cwg_addmm_m8_k256_n512	aten.addmm	[8, 256] linear w[512, 256] +bias	2048
+cwg_addmm_m8_k256_n512_noblob	aten.addmm	[8, 256] linear w[512, 256] +bias	2048
+cwg_bmm_2x8x256x256	aten.matmul	[2, 8, 256]x[256, 256] const-w	4096
+cwg_bmm_2x8x256x512	aten.matmul	[2, 8, 256]x[256, 512] const-w	4096
+cwg_bmm_8x32x256x256	aten.matmul	[8, 32, 256]x[256, 256] const-w	65536
+cwg_lin_m8_k256_n384	aten.addmm(bias-free)	[8, 256] linear w[384, 256]	2048
+cwg_lin_m8_k256_n512	aten.addmm(bias-free)	[8, 256] linear w[512, 256]	2048
+cwg_lin_m8_k512_n256	aten.addmm(bias-free)	[8, 512] linear w[256, 512]	4096
+cwg_m1_k256_n512	aten.matmul	[1, 256]x[256, 512] const-w	256
+cwg_m256_k256_n512	aten.matmul	[256, 256]x[256, 512] const-w	65536
+cwg_m2_k256_n512	aten.matmul	[2, 256]x[256, 512] const-w	512
+cwg_m32_k256_n512	aten.matmul	[32, 256]x[256, 512] const-w	8192
+cwg_m33_k256_n512	aten.matmul	[33, 256]x[256, 512] const-w	8448
+cwg_m375_k256_n512	aten.matmul	[375, 256]x[256, 512] const-w	96000
+cwg_m64_k256_n512	aten.matmul	[64, 256]x[256, 512] const-w	16384
+cwg_m8_k1024_n512	aten.matmul	[8, 1024]x[1024, 512] const-w	8192
+cwg_m8_k128_n512	aten.matmul	[8, 128]x[128, 512] const-w	1024
+cwg_m8_k256_n1024	aten.matmul	[8, 256]x[256, 1024] const-w	2048
+cwg_m8_k256_n128	aten.matmul	[8, 256]x[256, 128] const-w	2048
+cwg_m8_k256_n256	aten.matmul	[8, 256]x[256, 256] const-w	2048
+cwg_m8_k256_n384	aten.matmul	[8, 256]x[256, 384] const-w	2048
+cwg_m8_k256_n512	aten.matmul	[8, 256]x[256, 512] const-w	2048
+cwg_m8_k256_n64	aten.matmul	[8, 256]x[256, 64] const-w	2048
+cwg_m8_k512_n512	aten.matmul	[8, 512]x[512, 512] const-w	4096
+cwg_m8_k64_n512	aten.matmul	[8, 64]x[64, 512] const-w	512
+cwg_mm4d_1x2x8x256x512	aten.matmul	[1, 2, 8, 256]x[256, 512] const-w	4096
+cwg_pv4d_h8s128d64	aten.matmul	[1, 8, 128, 128]x[1, 8, 128, 64] const-w	131072
+cwg_qk4d_h8s128d64	aten.matmul	[1, 8, 128, 64]x[1, 8, 64, 128] const-w	65536
+cwg_qk4d_h8s64d256n512	aten.matmul	[1, 8, 64, 256]x[1, 8, 256, 512] const-w	131072
+cwg_r3_m8_k256_n512	aten.matmul	[1, 8, 256]x[1, 256, 512] const-w	2048
+par_attnqkv_k1024_n3072	aten.matmul	[375, 1024]x[1024, 3072] const-w	384000
+par_ffn_k1024_n4096	aten.matmul	[375, 1024]x[1024, 4096] const-w	384000
+par_proj_k1024_n512	aten.matmul	[375, 1024]x[1024, 512] const-w	384000
+par_proj_k512_n1024	aten.matmul	[375, 512]x[512, 1024] const-w	192000

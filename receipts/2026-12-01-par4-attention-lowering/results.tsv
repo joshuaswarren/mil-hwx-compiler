@@ -1,0 +1,123 @@
+stage	case	op	shape	target	rc	artifact_bytes	first_diagnostic
+A	addmm_128x1024x1024	aten.addmm	[128,1024]x[1024,1024]+bias[1024]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	addmm_128x1024x1024	aten.addmm	[128,1024]x[1024,1024]+bias[1024]	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G lowers one fp16 add of same-shape tensors tiling by 256
+A	addmm_256x1024x4096	aten.addmm	[256,1024]x[1024,4096]+bias[4096]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	addmm_256x1024x4096	aten.addmm	[256,1024]x[1024,4096]+bias[4096]	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G lowers one fp16 add of same-shape tensors tiling by 256
+A	addmm_37x64x96	aten.addmm	[37,64]x[64,96]+bias[96]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	addmm_37x64x96	aten.addmm	[37,64]x[64,96]+bias[96]	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G lowers one fp16 add of same-shape tensors tiling by 256
+A	addmm_64x512x512	aten.addmm	[64,512]x[512,512]+bias[512]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	addmm_64x512x512	aten.addmm	[64,512]x[512,512]+bias[512]	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G lowers one fp16 add of same-shape tensors tiling by 256
+A	bmm_16x256x64x256	aten.bmm	[16,256,64]x[16,64,256]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	bmm_16x256x64x256	aten.bmm	[16,256,64]x[16,64,256]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	bmm_1x64x64x64	aten.bmm	[1,64,64]x[1,64,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	bmm_1x64x64x64	aten.bmm	[1,64,64]x[1,64,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	bmm_32x64x64x64	aten.bmm	[32,64,64]x[32,64,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	bmm_32x64x64x64	aten.bmm	[32,64,64]x[32,64,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	bmm_4x64x64x64	aten.bmm	[4,64,64]x[4,64,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	bmm_4x64x64x64	aten.bmm	[4,64,64]x[4,64,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	bmm_8x128x64x128	aten.bmm	[8,128,64]x[8,64,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	bmm_8x128x64x128	aten.bmm	[8,128,64]x[8,64,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	bmm_8x512x128x512	aten.bmm	[8,512,128]x[8,128,512]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	bmm_8x512x128x512	aten.bmm	[8,512,128]x[8,128,512]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_100x128x64	aten.matmul	[100,128]x[128,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_100x128x64	aten.matmul	[100,128]x[128,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_1024x1024x1024	aten.matmul	[1024,1024]x[1024,1024]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_1024x1024x1024	aten.matmul	[1024,1024]x[1024,1024]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_1024x1024x4096	aten.matmul	[1024,1024]x[1024,4096]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_1024x1024x4096	aten.matmul	[1024,1024]x[1024,4096]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_1024x4096x1024	aten.matmul	[1024,4096]x[4096,1024]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_1024x4096x1024	aten.matmul	[1024,4096]x[4096,1024]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_128x128x128	aten.matmul	[128,128]x[128,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_128x128x128	aten.matmul	[128,128]x[128,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_1x1024x1024	aten.matmul	[1,1024]x[1024,1024]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_1x1024x1024	aten.matmul	[1,1024]x[1024,1024]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_2048x2048x2048	aten.matmul	[2048,2048]x[2048,2048]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_2048x2048x2048	aten.matmul	[2048,2048]x[2048,2048]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_256x256x256	aten.matmul	[256,256]x[256,256]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_256x256x256	aten.matmul	[256,256]x[256,256]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_37x64x96	aten.matmul	[37,64]x[64,96]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_37x64x96	aten.matmul	[37,64]x[64,96]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_512x1024x1024	aten.matmul	[512,1024]x[1024,1024]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_512x1024x1024	aten.matmul	[512,1024]x[1024,1024]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_512x512x512	aten.matmul	[512,512]x[512,512]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_512x512x512	aten.matmul	[512,512]x[512,512]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_64x1024x1024	aten.matmul	[64,1024]x[1024,1024]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_64x1024x1024	aten.matmul	[64,1024]x[1024,1024]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_64x64x64	aten.matmul	[64,64]x[64,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_64x64x64	aten.matmul	[64,64]x[64,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_8x128x128	aten.matmul	[8,128]x[128,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_8x128x128	aten.matmul	[8,128]x[128,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_tft_128	aten.matmul	transpose_x=f,transpose_y=t [128,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_tft_128	aten.matmul	transpose_x=f,transpose_y=t [128,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_ttf_128	aten.matmul	transpose_x=t,transpose_y=f [128,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_ttf_128	aten.matmul	transpose_x=t,transpose_y=f [128,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	mm_ttt_128	aten.matmul	transpose_x=t,transpose_y=t [128,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	mm_ttt_128	aten.matmul	transpose_x=t,transpose_y=t [128,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	pv4d_h16s256d64	aten.matmul(attn)	[1,16,256,256]x[1,16,256,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	pv4d_h16s256d64	aten.matmul(attn)	[1,16,256,256]x[1,16,256,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	pv4d_h8s128d128	aten.matmul(attn)	[1,8,128,128]x[1,8,128,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	pv4d_h8s128d128	aten.matmul(attn)	[1,8,128,128]x[1,8,128,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	pv4d_h8s128d64	aten.matmul(attn)	[1,8,128,128]x[1,8,128,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	pv4d_h8s128d64	aten.matmul(attn)	[1,8,128,128]x[1,8,128,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	pv4d_h8s256d128	aten.matmul(attn)	[1,8,256,256]x[1,8,256,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	pv4d_h8s256d128	aten.matmul(attn)	[1,8,256,256]x[1,8,256,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	pv4d_h8s256d64	aten.matmul(attn)	[1,8,256,256]x[1,8,256,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	pv4d_h8s256d64	aten.matmul(attn)	[1,8,256,256]x[1,8,256,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	pv4d_h8s512d64	aten.matmul(attn)	[1,8,512,512]x[1,8,512,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	pv4d_h8s512d64	aten.matmul(attn)	[1,8,512,512]x[1,8,512,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	pv4d_h8s64d128	aten.matmul(attn)	[1,8,64,64]x[1,8,64,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	pv4d_h8s64d128	aten.matmul(attn)	[1,8,64,64]x[1,8,64,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	pv4d_h8s64d64	aten.matmul(attn)	[1,8,64,64]x[1,8,64,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	pv4d_h8s64d64	aten.matmul(attn)	[1,8,64,64]x[1,8,64,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_h16s256d64	aten.matmul(attn)	[1,16,256,64]x[1,16,64,256]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_h16s256d64	aten.matmul(attn)	[1,16,256,64]x[1,16,64,256]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_h8s128d128	aten.matmul(attn)	[1,8,128,128]x[1,8,128,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_h8s128d128	aten.matmul(attn)	[1,8,128,128]x[1,8,128,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_h8s128d64	aten.matmul(attn)	[1,8,128,64]x[1,8,64,128]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_h8s128d64	aten.matmul(attn)	[1,8,128,64]x[1,8,64,128]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_h8s256d128	aten.matmul(attn)	[1,8,256,128]x[1,8,128,256]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_h8s256d128	aten.matmul(attn)	[1,8,256,128]x[1,8,128,256]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_h8s256d64	aten.matmul(attn)	[1,8,256,64]x[1,8,64,256]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_h8s256d64	aten.matmul(attn)	[1,8,256,64]x[1,8,64,256]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_h8s512d64	aten.matmul(attn)	[1,8,512,64]x[1,8,64,512]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_h8s512d64	aten.matmul(attn)	[1,8,512,64]x[1,8,64,512]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_h8s64d128	aten.matmul(attn)	[1,8,64,128]x[1,8,128,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_h8s64d128	aten.matmul(attn)	[1,8,64,128]x[1,8,128,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_h8s64d64	aten.matmul(attn)	[1,8,64,64]x[1,8,64,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_h8s64d64	aten.matmul(attn)	[1,8,64,64]x[1,8,64,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+A	qk4d_tyflag_h8s128d64	aten.matmul(attn)	transpose_y=true [1,8,128,64]x[1,8,128,64]	H18	65	0	7:5: error [h18.outside-parity-envelope]: H18 has decoded templates only for elementwise, unary, and scalar-constant operations, not 'matmul'
+B	qk4d_tyflag_h8s128d64	aten.matmul(attn)	transpose_y=true [1,8,128,64]x[1,8,128,64]	H18G	65	0	7:5: error [h18g.unsupported-program]: H18G lowers one fp16 matmul or biased/bias-free linear whose reduction is 256 and whose columns tile by 256
+C	cwg_addmm_m8_k256_n512	aten.addmm	[8, 256] linear w[512, 256] +bias	H18G	0	3499764	compiled target=H18G artifacts=32 format=anep output=/tmp/par4-out/cwg_addmm_m8_k256_n512-H18G-const
+C	cwg_addmm_m8_k256_n512_noblob	aten.addmm	[8, 256] linear w[512, 256] +bias	H18G	65	0	5:83: error [ane.model.missing-blob]: cannot read model blob '/tmp/par4/receipts/2026-12-01-par4-attention-lowering/h18g/cwg_addmm_m8_k256_n512_noblob/bias.bin'
+C	cwg_bmm_2x8x256x256	aten.matmul	[2, 8, 256]x[256, 256] const-w	H18G	0	2668196	compiled target=H18G artifacts=16 format=anep output=/tmp/par4-out/cwg_bmm_2x8x256x256-H18G-const
+C	cwg_bmm_2x8x256x512	aten.matmul	[2, 8, 256]x[256, 512] const-w	H18G	0	5336118	compiled target=H18G artifacts=32 format=anep output=/tmp/par4-out/cwg_bmm_2x8x256x512-H18G-const
+C	cwg_bmm_8x32x256x256	aten.matmul	[8, 32, 256]x[256, 256] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G emits at most 64 programs per package
+C	cwg_lin_m8_k256_n384	aten.addmm(bias-free)	[8, 256] linear w[384, 256]	H18G	65	0	6:5: error [h18g.unsupported-program]: H18G requires the result's last dimension to tile by 256
+C	cwg_lin_m8_k256_n512	aten.addmm(bias-free)	[8, 256] linear w[512, 256]	H18G	0	2668201	compiled target=H18G artifacts=16 format=anep output=/tmp/par4-out/cwg_lin_m8_k256_n512-H18G-const
+C	cwg_lin_m8_k512_n256	aten.addmm(bias-free)	[8, 512] linear w[256, 512]	H18G	65	0	6:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	cwg_m1_k256_n512	aten.matmul	[1, 256]x[256, 512] const-w	H18G	0	333795	compiled target=H18G artifacts=2 format=anep output=/tmp/par4-out/cwg_m1_k256_n512-H18G-const
+C	cwg_m256_k256_n512	aten.matmul	[256, 256]x[256, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G emits at most 64 programs per package
+C	cwg_m2_k256_n512	aten.matmul	[2, 256]x[256, 512] const-w	H18G	0	667279	compiled target=H18G artifacts=4 format=anep output=/tmp/par4-out/cwg_m2_k256_n512-H18G-const
+C	cwg_m32_k256_n512	aten.matmul	[32, 256]x[256, 512] const-w	H18G	0	10671982	compiled target=H18G artifacts=64 format=anep output=/tmp/par4-out/cwg_m32_k256_n512-H18G-const
+C	cwg_m33_k256_n512	aten.matmul	[33, 256]x[256, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G emits at most 64 programs per package
+C	cwg_m375_k256_n512	aten.matmul	[375, 256]x[256, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G emits at most 64 programs per package
+C	cwg_m64_k256_n512	aten.matmul	[64, 256]x[256, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G emits at most 64 programs per package
+C	cwg_m8_k1024_n512	aten.matmul	[8, 1024]x[1024, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	cwg_m8_k128_n512	aten.matmul	[8, 128]x[128, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	cwg_m8_k256_n1024	aten.matmul	[8, 256]x[256, 1024] const-w	H18G	0	5336122	compiled target=H18G artifacts=32 format=anep output=/tmp/par4-out/cwg_m8_k256_n1024-H18G-const
+C	cwg_m8_k256_n128	aten.matmul	[8, 256]x[256, 128] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires the result's last dimension to tile by 256
+C	cwg_m8_k256_n256	aten.matmul	[8, 256]x[256, 256] const-w	H18G	0	1334247	compiled target=H18G artifacts=8 format=anep output=/tmp/par4-out/cwg_m8_k256_n256-H18G-const
+C	cwg_m8_k256_n384	aten.matmul	[8, 256]x[256, 384] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires the result's last dimension to tile by 256
+C	cwg_m8_k256_n512	aten.matmul	[8, 256]x[256, 512] const-w	H18G	0	2668201	compiled target=H18G artifacts=16 format=anep output=/tmp/par4-out/cwg_m8_k256_n512-H18G-const
+C	cwg_m8_k256_n64	aten.matmul	[8, 256]x[256, 64] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires the result's last dimension to tile by 256
+C	cwg_m8_k512_n512	aten.matmul	[8, 512]x[512, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	cwg_m8_k64_n512	aten.matmul	[8, 64]x[64, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	cwg_mm4d_1x2x8x256x512	aten.matmul	[1, 2, 8, 256]x[256, 512] const-w	H18G	0	5336118	compiled target=H18G artifacts=32 format=anep output=/tmp/par4-out/cwg_mm4d_1x2x8x256x512-H18G-const
+C	cwg_pv4d_h8s128d64	aten.matmul	[1, 8, 128, 128]x[1, 8, 128, 64] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	cwg_qk4d_h8s128d64	aten.matmul	[1, 8, 128, 64]x[1, 8, 64, 128] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	cwg_qk4d_h8s64d256n512	aten.matmul	[1, 8, 64, 256]x[1, 8, 256, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G emits at most 64 programs per package
+C	cwg_r3_m8_k256_n512	aten.matmul	[1, 8, 256]x[1, 256, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires a constant rank-2 fp16 weight matching its transpose flag
+C	par_attnqkv_k1024_n3072	aten.matmul	[375, 1024]x[1024, 3072] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	par_ffn_k1024_n4096	aten.matmul	[375, 1024]x[1024, 4096] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	par_proj_k1024_n512	aten.matmul	[375, 1024]x[1024, 512] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256
+C	par_proj_k512_n1024	aten.matmul	[375, 512]x[512, 1024] const-w	H18G	65	0	8:5: error [h18g.unsupported-program]: H18G requires an fp16 x whose last dimension is 256

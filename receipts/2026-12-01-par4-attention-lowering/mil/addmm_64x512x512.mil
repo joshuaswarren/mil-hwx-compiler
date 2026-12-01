@@ -1,0 +1,10 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [64, 512]> a, tensor<fp16, [512, 512]> w, tensor<fp16, [512]> bias) {
+    bool f = const()[name = string("f"), val = bool(false)];
+    bool t = const()[name = string("t"), val = bool(true)];
+    tensor<fp16, [64, 512]> mm = matmul(transpose_x = f, transpose_y = f, x = a, y = w)[name = string("mm")];
+    tensor<fp16, [64, 512]> y = add(x = mm, y = bias)[name = string("y")];
+  } -> (y);
+}
