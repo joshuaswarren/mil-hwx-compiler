@@ -2,9 +2,14 @@
 recovered from the h18 elu oracle - the ne-block LUT descriptor write
 (op8002 family, reg 0x4900), the kern endpoint 0x44, and the embedded
 second task copy patched in lockstep. The emitted pack is byte-compared
-against the staged wax-elu-v12 rung when its fixture is present."""
+against the staged wax-elu-v12 rung when its fixture is present.
+
+The pack AbortTQs on the T8152 device, so the compiler refuses elu on
+H18G unless MIL_HWXC_H18G_EXPERIMENTAL_ELU=1 is set; the encoding checks
+below set it."""
 import hashlib
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -16,6 +21,7 @@ LUT_STREAM_WRITE = 0x80021240
 LUT_KERN = 0x24009544
 LUT_KERN_HDR = 0x00009544
 STAGED_V12 = Path("/lib/firmware/wax-elu-v12.bin")
+EXPERIMENTAL = "MIL_HWXC_H18G_EXPERIMENTAL_ELU"
 
 
 def mil_elu(shape, alpha="fp32(1.0)"):
@@ -29,12 +35,15 @@ def mil_elu(shape, alpha="fp32(1.0)"):
 """
 
 
-def compile_h18g(compiler, root, input_path=None):
+def compile_h18g(compiler, root, input_path=None, experimental=True):
     args = [compiler, "--target", "H18G", "--mil", str(root / "model.mil"),
             "--model-root", str(root), "--output", str(root / "out")]
     if input_path is not None:
         args += ["--input", str(input_path)]
-    return subprocess.run(args, capture_output=True, text=True, check=False)
+    env = {k: v for k, v in os.environ.items() if k != EXPERIMENTAL}
+    if experimental:
+        env[EXPERIMENTAL] = "1"
+    return subprocess.run(args, capture_output=True, text=True, check=False, env=env)
 
 
 def records(pack):
@@ -63,6 +72,13 @@ def main():
         xv = [((17 * i + 7) % 101 - 50) / 64 for i in range(256)]
         (root / "x.fp16").write_bytes(struct.pack("<256e", *xv))
         (root / "model.mil").write_text(mil_elu("[1, 256, 1, 1]"))
+        result = compile_h18g(compiler, root, root / "x.fp16", experimental=False)
+        assert result.returncode == 65, (result.returncode, result.stderr)
+        assert "h18g.unsupported-program" in result.stderr, result.stderr
+        assert EXPERIMENTAL in result.stderr, result.stderr
+        assert not (root / "out" / "manifest.json").exists()
+        print("elu on H18G refused without the experimental switch")
+
         result = compile_h18g(compiler, root, root / "x.fp16")
         assert result.returncode == 0, result.stderr
 

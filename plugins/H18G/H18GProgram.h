@@ -248,12 +248,15 @@ inline void encodeAdd(std::uint8_t *out, const std::uint8_t *a,
 //
 // The H18 oracle stream writes the LUT descriptor with a 0x80049240-class
 // record (write-class header: low16 = (reg/4) | 0x8000, target reg 0x4900)
-// and binds its kern records to endpoints 0x8b/0x8e - none of which survive
-// task dispatch on H18G (six repack candidates AbortTQ'd identically on the
-// m6, T8152). H18G writes the 0x49xx block under opcode 0x8002 (the
-// matvec peScatter = 0x80021242 -> reg 0x4908) and binds kern records to
-// endpoint 0x44 - so the native emission is 0x80021240 (op8002, reg 0x4900)
-// plus kern/hdr-descriptor endpoints 0x44.
+// and binds its kern records to endpoints 0x8b/0x8e. Six repack candidates
+// built on that encoding AbortTQ'd identically on the m6 (T8152). H18G
+// writes the 0x49xx block under opcode 0x8002 (the matvec peScatter =
+// 0x80021242 -> reg 0x4908) and binds kern records to endpoint 0x44, so this
+// emitter writes 0x80021240 (op8002, reg 0x4900) plus kern/hdr-descriptor
+// endpoints 0x44. That pack AbortTQ'd the same way on the m6 (the 7th
+// candidate): the head block and the preamble parameter table are the open
+// defect, and the compiler emits this pack only behind
+// MIL_HWXC_H18G_EXPERIMENTAL_ELU=1.
 namespace detail {
 
 inline constexpr std::size_t lutIoCount = 2;

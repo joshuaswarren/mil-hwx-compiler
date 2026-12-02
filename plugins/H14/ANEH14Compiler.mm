@@ -994,8 +994,10 @@ static BOOL compileH18GAdd(ANEGraphFunction *function, ANEGraphOperation *op,
 /// LUT pack's input surface ahead of its embedded task copy. The emitted
 /// pack is the oracle elu task with the ne-block descriptor write emitted
 /// under H18G's own 0x49xx opcode (0x80021240 -> reg 0x4900) and the kern
-/// records bound to endpoint 0x44 - the repack-retarget space this pair
-/// replaces was exhaustively falsified on the m6 (six AbortTQ candidates).
+/// records bound to endpoint 0x44. This encoding also AbortTQ'd on the m6
+/// (T8152), the 7th identical candidate: the head block and the preamble
+/// parameter table are the open defect, so compileH18G emits it only under
+/// MIL_HWXC_H18G_EXPERIMENTAL_ELU=1.
 static BOOL compileH18GLut(ANEGraphFunction *function, ANEGraphOperation *op,
                            NSArray<ANEGraphOperation *> *operations,
                            NSData *input, NSURL *directory,
@@ -1058,9 +1060,16 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
     const BOOL isAdd = [op.operationName isEqualToString:@"add"];
     if (isAdd) return compileH18GAdd(function, op, operations, input, modelRoot,
                                    directory, diagnostics, error);
-    if ([op.operationName isEqualToString:@"elu"])
+    if ([op.operationName isEqualToString:@"elu"]) {
+        const char *experimental = std::getenv("MIL_HWXC_H18G_EXPERIMENTAL_ELU");
+        if (!experimental || std::strcmp(experimental, "1") != 0)
+            return reject(diagnostics,
+                @"H18G elu is not supported: its LUT pack aborts the task queue on T8152 "
+                @"(set MIL_HWXC_H18G_EXPERIMENTAL_ELU=1 to emit it for device bring-up)",
+                op, @"h18g.unsupported-program");
         return compileH18GLut(function, op, operations, input, directory,
                               diagnostics, error);
+    }
     ANEGraphValue *x = op.operands[@"x"].value;
     const BOOL linear = [op.operationName isEqualToString:@"linear"];
     ANEGraphValue *weights = linear ? op.operands[@"weight"].value : op.operands[@"y"].value;
