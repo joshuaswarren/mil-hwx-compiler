@@ -14,6 +14,14 @@ sub and real_div differ). The op lives in the constant section. The encoder-surf
 silu captures use the same spell, so relu gets derived rows there and is encoded
 with the scalar-maximum constants: clamp low 0, high +inf, both slopes 1.
 
+## Packages
+
+Program sha256: new `[1,1024,375]` `a5c59d7f1f09579a...`, new `[1,375,4096]`
+`590687c2454ab00e...`, base 64-lane slice (every one of the 6,000 and 24,000)
+`3d73787c1fc04842...`. Rank-4 `[1,1,1024,375]` and `[1,1,375,4096]` relu compile to
+the same bytes as the rank-3 forms (literal rank-4 key); only the manifest's logical
+shape differs.
+
 ## Device result
 
 `run_ab.sh` on each host, one queue row per host, one boot, interleaved. Base =

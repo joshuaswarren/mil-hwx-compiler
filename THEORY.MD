@@ -56,11 +56,13 @@ to 3000 rows would multiply every batch against one shared y.
 
 LUT unaries (`silu`, `sigmoid`, and the rest of that row in
 `kElementwiseTasks`) capture only CHW `(64,1,1)` and `(512,1,1)`.
-`parityPlan` flattens rank-3 `[1,1024,375]` to `{384000,1,1}`. The
-64-lane split is binary-only. At the encoder surfaces `{1,1024,375}`
-and `{1,375,4096}` relu rides the LUT spell as `max(x, 0)` in one
-program (scalar-maximum constants: clamp low 0, high +inf, slopes 1).
-Elsewhere relu rewrites to `maximum` against zero, then 64-lane splits.
+`parityPlan` tries the literal rank-4 key, the `{1,A,B}` key of a
+rank-3 `[1,A,B]`, and the flat `{N,1,1}` key. The 64-lane split is
+binary-only. At the encoder surfaces `{1,1024,375}` and `{1,375,4096}`
+(rank-3, or rank-4 `[1,1,A,B]`) relu rides the LUT spell as `max(x, 0)`
+in one program (scalar-maximum constants: clamp low 0, high +inf,
+slopes 1). Relu at `(64,1,1)` and `(512,1,1)` keeps its native program.
+Every other relu rewrites to `maximum` against zero, then 64-lane splits.
 Do not compile relu on the 375×375 score surface.
 
 Norm keys `(operation, input CHW, output CHW, axisMask, keepDims)`.
