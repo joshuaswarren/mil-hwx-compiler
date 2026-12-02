@@ -2,6 +2,10 @@
 
 One entry per day the compiler changes. Newest first. Releases are tagged on GitHub.
 
+## 2026-12-02
+
+- H13 relu at the encoder surfaces `[1,1024,375]` and `[1,375,4096]` now compiles to one program instead of the 64-lane `maximum` split (6,000 and 24,000 programs). Scalar `maximum`/`minimum` and `leaky_relu` share the silu LUT task words byte for byte, so relu rides the encoder-surface spell as `max(x, 0)` with the scalar-maximum constants. Device-verified bit-exact on the 13-inch M1: 0.23 ms against 212 ms and 0.62 ms against 769 ms per call, warm (`receipts/2026-12-02-h13-relu-encoder-surface`).
+
 ## 2026-12-01
 
 - Add the H18G elementwise add program and biased linear: one `add` of same-shape fp16 tensors whose last dimension tiles by 256 emits one oracle 256-elementwise-add ANEP pack per (row, column tile) pair, with both operand vectors embedded one fp16 per 64-byte row (the elementwise surface pitch). A constant second operand embeds from the const blob (the bias-add form); a runtime second operand takes its tensor from --input after the first operand's bytes. A `linear` with a constant bias now lowers to a matvec pack plus an add-bias pack per tile: the add pack's first input is the matvec output recomputed with fp32 accumulation and the engine's round-half-away fp16 conversion, so the embedded operand equals what a live matvec run produces. Manifest programs gain `kind` (`matvec`, `add`, `add-bias`), per-program `runProg` for add packs (three surfaces, no kernel), and `addsBiasToProgram` linking an add pack to its matvec.

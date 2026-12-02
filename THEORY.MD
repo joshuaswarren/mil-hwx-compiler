@@ -57,9 +57,11 @@ to 3000 rows would multiply every batch against one shared y.
 LUT unaries (`silu`, `sigmoid`, and the rest of that row in
 `kElementwiseTasks`) capture only CHW `(64,1,1)` and `(512,1,1)`.
 `parityPlan` flattens rank-3 `[1,1024,375]` to `{384000,1,1}`. The
-64-lane split is binary-only. Relu at this size rewrites to `maximum`
-against zero, then 64-lane splits. Do not compile relu on the 375×375
-score surface.
+64-lane split is binary-only. At the encoder surfaces `{1,1024,375}`
+and `{1,375,4096}` relu rides the LUT spell as `max(x, 0)` in one
+program (scalar-maximum constants: clamp low 0, high +inf, slopes 1).
+Elsewhere relu rewrites to `maximum` against zero, then 64-lane splits.
+Do not compile relu on the 375×375 score surface.
 
 Norm keys `(operation, input CHW, output CHW, axisMask, keepDims)`.
 Rank-3 `[1,375,1024]` last-axis is `{1,375,1024}` `0x08`. Rank-4
@@ -142,6 +144,13 @@ envelope adds and 750 64-lane bias adds. Native matvec rejects reduction
 
 `supportsElementwise(Silu, {64,1,1})` and `{512,1,1}` are true.
 `supportsElementwise(Silu, {384000,1,1})` is false.
+
+Scalar `maximum`/`minimum` and `leaky_relu` at `(64,1,1)` and
+`(512,1,1)` carry the silu task words byte for byte; the op lives in
+the constant section. Relu at `[1,1024,375]` and `[1,375,4096]` on that
+spell is bit-exact on the 13-inch M1: one program, 0.23 ms and 0.62 ms
+warm, against 212 ms and 769 ms for the 6000- and 24000-program split
+(`receipts/2026-12-02-h13-relu-encoder-surface`).
 
 `supportsNormParity(LayerNorm, {1024,1,1}, 0x02)` is true.
 `supportsNormParity(LayerNorm, {1,375,1024}, 0x08)` is false.
