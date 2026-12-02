@@ -18,8 +18,9 @@ with the scalar-maximum constants: clamp low 0, high +inf, both slopes 1.
 
 `run_ab.sh` on each host, one queue row per host, one boot, interleaved. Base =
 compiler at b859866; new = this branch. Input: seed 20261202, normal x8, plus +-0,
-+-65504, +-6e-8 (subnormal), +-6.1e-5 and +-1. Every pass is compared bit-exact with
-the fp16 reference before it counts. Raw JSON and `run.log` are in
++-65504, +-6e-8 (subnormal), +-6.1e-5 and +-1. Every pass is checked against the fp16
+reference by `tools/h13_run_linux.py`'s compare before it counts. That compare is
+by value, so -0 and +0 are equal to it: see the signed-zero note below. Raw JSON and `run.log` are in
 `m1-13in-20261202T154514Z/` and `m1max-16in-20261202T154853Z/` (host names and the
 home path rewritten to model names and `./`).
 
@@ -54,3 +55,12 @@ Stage `relu_ab.py`, `run_ab.sh`, `tools/h13_run_linux.py`, `tools/h13_reference.
 `research/inspect_anec.py`, `research/h13_td.py`, the two `.mil` files under `probes/`,
 and the base and new packages under `out/` (`base-<shape>`, `new-<shape>`) in one
 directory on an H13 host, then run `bash run_ab.sh`.
+
+## Signed zero
+
+The runner compares decoded floats, and `-0.0 == 0.0`. The device output is not the
+reference bit for bit at one element: input element 1 is -0, `tools/h13_reference.py`
+returns `max(-0, 0) = -0`, and the device returns +0 under both lowerings. Applying
+`x <= 0 -> +0` to the reference reproduces both device shas exactly
+(`85941af0...`, `e15d068b...`); keeping -0 gives `584cfb31...` and `f755bb43...`.
+Every other element is bit-identical. The base split and the new program agree bit for bit.

@@ -148,7 +148,7 @@ envelope adds and 750 64-lane bias adds. Native matvec rejects reduction
 Scalar `maximum`/`minimum` and `leaky_relu` at `(64,1,1)` and
 `(512,1,1)` carry the silu task words byte for byte; the op lives in
 the constant section. Relu at `[1,1024,375]` and `[1,375,4096]` on that
-spell is bit-exact on the 13-inch M1: one program, 0.23 ms and 0.62 ms
+spell matches the split bit for bit on both M1 laptops: one program, 0.23 ms and 0.62 ms
 warm, against 212 ms and 769 ms for the 6000- and 24000-program split
 (`receipts/2026-12-02-h13-relu-encoder-surface`).
 

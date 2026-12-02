@@ -4,7 +4,7 @@ One entry per day the compiler changes. Newest first. Releases are tagged on Git
 
 ## 2026-12-02
 
-- H13 relu at the encoder surfaces `[1,1024,375]` and `[1,375,4096]` now compiles to one program instead of the 64-lane `maximum` split (6,000 and 24,000 programs). Scalar `maximum`/`minimum` and `leaky_relu` share the silu LUT task words byte for byte, so relu rides the encoder-surface spell as `max(x, 0)` with the scalar-maximum constants. Device-verified bit-exact on the 13-inch M1: 0.23 ms against 212 ms and 0.62 ms against 769 ms per call, warm (`receipts/2026-12-02-h13-relu-encoder-surface`).
+- H13 relu at the encoder surfaces `[1,1024,375]` and `[1,375,4096]` now compiles to one program instead of the 64-lane `maximum` split (6,000 and 24,000 programs). Scalar `maximum`/`minimum` and `leaky_relu` share the silu LUT task words byte for byte, so relu rides the encoder-surface spell as `max(x, 0)` with the scalar-maximum constants. On the 13-inch M1 the output matches the split's bit for bit: 0.23 ms against 212 ms and 0.62 ms against 769 ms per call, warm (`receipts/2026-12-02-h13-relu-encoder-surface`).
 
 ## 2026-12-01
 
