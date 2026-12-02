@@ -829,7 +829,7 @@ static BOOL matvecPlan(ANEGraphOperation *operation, const ParityTarget &target,
         !boolean(operation.arguments[@"transpose_y"], NO))
         return reject(diagnostics, [NSString stringWithFormat:
             @"%@ matmul requires an explicit transpose_y flag", target.name],
-            operation);
+            operation, code(target, @"unsupported-program"));
     NSUInteger rows = 0, reduction = 0, columns = 0;
     if (!x || !y || constantValue(x) || !constantValue(y) ||
         (linear && operation.arguments.count != 2) ||
@@ -838,7 +838,8 @@ static BOOL matvecPlan(ANEGraphOperation *operation, const ParityTarget &target,
                               : @[@(reduction), @(columns)]))
         return reject(diagnostics, [NSString stringWithFormat:
             @"%@ matmul requires a runtime fp16 x, a constant rank-2 weight matching its transpose flag, and a matching output shape",
-            target.name], operation);
+            target.name], operation,
+            code(target, @"unsupported-program"));
     ane::h14::MatvecShape candidate{static_cast<std::uint32_t>(rows),
         static_cast<std::uint32_t>(reduction),
         static_cast<std::uint32_t>(columns)};

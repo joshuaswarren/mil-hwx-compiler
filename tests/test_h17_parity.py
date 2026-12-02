@@ -56,13 +56,19 @@ def write_weights(oracle, root):
     packs into the first 64 weight halfwords."""
     description = oracle["weights"]
     assert description["storage"] == "BLOBFILE", oracle["case"]
-    assert description["value"] == "fp16(0x1p-1)", oracle["case"]
-    (root / "weights.bin").write_bytes(mint_oracles.blob(
-        mint_oracles.half_payload(description["payload_bytes"] // 2)))
+    parameters = oracle["parameters"]
+    if oracle["family"] == "matvec_probe":
+        payload = matvec_probes.payload(parameters["reduction"],
+                                        parameters["columns"],
+                                        parameters["pattern"])
+    else:
+        assert description["value"] == "fp16(0x1p-1)", oracle["case"]
+        payload = mint_oracles.half_payload(description["payload_bytes"] // 2)
+    (root / "weights.bin").write_bytes(mint_oracles.blob(payload))
 
 
 def check_oracle(oracle, root):
-    matvec = oracle["family"] == "matmul"
+    matvec = oracle["family"] in ("matmul", "matvec_probe")
     if matvec:
         write_weights(oracle, root)
     else:
@@ -236,6 +242,25 @@ def check_matvec_forms(root):
     return 4
 
 
+def grid_probes(matvec):
+    """The known-weight probes whose geometry the encoder covers: compiled
+    with Apple's exact weights.bin, every recorded field must match, which
+    pins the __KERN_0 permutation against a nonuniform Apple weight."""
+    covered = {(item["parameters"]["rows"], item["parameters"]["reduction"],
+                item["parameters"]["columns"]) for item in matvec}
+    selected = []
+    for path in sorted((ROOT / "research/oracles" / PREFIX)
+                       .glob(f"{PREFIX}mv_*.json")):
+        oracle = json.loads(path.read_text())
+        parameters = oracle["parameters"]
+        if oracle.get("error") is None and (
+                parameters["rows"], parameters["reduction"],
+                parameters["columns"]) in covered:
+            selected.append(oracle)
+    assert len(selected) == 14, f"expected 14 grid probes, found {len(selected)}"
+    return selected
+
+
 NAME_FAMILIES = ("binary_names", "unary_names", "name_edge")
 # Apple's objects for these differ in structure from the encoder's templates
 # (pow and real_div: two tasks and a slot 9 kernel; add(a, a): one surface),
@@ -262,6 +287,8 @@ def main():
     matvec = selected_matvec_oracles(PREFIX)
     assert len(matvec) == 36, \
         f"expected 36 decoded {TARGET} matvec oracles, found {len(matvec)}"
+    matvec_probes.verify(target=PREFIX)
+    probes = grid_probes(matvec)
     families = {oracle["family"] for oracle in oracles + matvec}
     with tempfile.TemporaryDirectory(prefix=f"{PREFIX}-parity-") as directory:
         root = Path(directory)
@@ -269,14 +296,14 @@ def main():
         names = [oracle for oracle in named if oracle["case"] not in REFUSED_NAME_CASES]
         assert len(names) == 11 and len(named) - len(names) == len(REFUSED_NAME_CASES), \
             f"expected 11 compared and {len(REFUSED_NAME_CASES)} refused {TARGET} name oracles"
-        for oracle in oracles + matvec + names:
+        for oracle in oracles + matvec + probes + names:
             check_oracle(oracle, root)
         refused = check_refusals(root, [oracle for oracle in named
                                         if oracle["case"] in REFUSED_NAME_CASES])
         forms = check_matvec_forms(root)
     print(f"{TARGET} oracle parity: PASS ({len(oracles) + len(matvec)} cases over "
           f"{', '.join(sorted(families))} plus {len(names)} name orders; "
-          f"{refused} off-point inputs refused; {forms} matvec weight, form "
+          f"{len(probes)} known-weight matvec probes; {refused} off-point inputs refused; {forms} matvec weight, form "
           "and name checks)")
 
 
