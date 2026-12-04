@@ -307,6 +307,8 @@ inline constexpr std::uint32_t lutKernHdrDesc = 0x00009544;
 inline constexpr std::size_t lutPackBytes =
     detail::lutPayload0 + detail::lutSurfaceBytes + sizeof(lutPackTail);
 inline constexpr std::uint32_t lutText = 0x30010000;
+static_assert(lutText + 0x8000 <= kern,
+              "lutText/lutKern overlap the pre-bound kern slot");
 inline constexpr std::uint32_t lutKern = 0x30018000;
 
 // Emits the elu program. `input` is `elements` little-endian fp16 values
