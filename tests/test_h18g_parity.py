@@ -41,6 +41,9 @@ def main():
         root = Path(directory)
         write_inputs(root)
         output = root / "out"
+        if output.exists():
+            import shutil
+            shutil.rmtree(output)
         args = [compiler, "--target", "H18G", "--mil", root / "model.mil",
                 "--model-root", root, "--output", output, "--input", root / "x.fp16"]
         result = subprocess.run(args, capture_output=True, text=True, check=False)
@@ -51,10 +54,16 @@ def main():
         assert manifest["target"] == "H18G" and manifest["soc"] == "T8152"
         assert manifest["runProg"] == {
             "bufs": 0x30000000, "text": 0x30008000, "text_const": 0x280,
-            "kern": 0x30010000, "kern_slot": 1,
+            "kern": 0x30060000, "kern_slot": 1,
         }
         (root / "model.mil").write_text(MIL.replace("transpose_y = f", "transpose_y = true"))
-        result = subprocess.run(args, capture_output=True, text=True, check=False)
+        neg_mil = MIL.replace("tensor<fp16, [256, 256]> w", "tensor<fp16, [256, 300]> w")
+        neg_mil = neg_mil.replace("tensor<fp16, [1, 256]> y", "tensor<fp16, [1, 300]> y")
+        (root / "model.mil").write_text(neg_mil)
+        neg_args = [compiler, "--target", "H18G", "--mil", root / "model.mil",
+                    "--model-root", root, "--output", root / "neg",
+                    "--input", root / "x.fp16"]
+        result = subprocess.run(neg_args, capture_output=True, text=True, check=False)
         assert result.returncode != 0 and "h18g.unsupported-program" in result.stderr, result.stderr
         check_input_emission(compiler, root, image)
     print(f"H18G ANEP matches device-proven SHA-256 {PACK_SHA}")
