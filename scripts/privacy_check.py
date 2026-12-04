@@ -111,6 +111,13 @@ def main():
         sys.exit(0)
 
     if args[0] == "--hook":
+        # optional --remote <name>: the destination remote git passed as $1
+        dest = None
+        if "--remote" in args:
+            i = args.index("--remote")
+            if i + 1 >= len(args):
+                die("--remote requires the remote name")
+            dest = args[i + 1] or None
         stdin = sys.stdin.buffer.read().decode("utf-8", "replace")
         toplevel = run(["git", "rev-parse", "--show-toplevel"],
                        b"").decode().strip()
@@ -123,19 +130,21 @@ def main():
             local_ref, local_sha, remote_ref, remote_sha = parts
             if local_sha == ZERO:
                 continue  # deletion
-            # exclusions: origin refs whose history was already scanned
-            # when it landed on the remote; only new commits get scanned.
-            # rescanning pre-existing origin history made every new-branch
-            # push fail on old offenders outside this push.
+            # exclusions: only the DESTINATION remote's already-pushed
+            # history (its refs were scanned when they landed there);
+            # rescanning pre-existing remote history made every new-branch
+            # push fail on old offenders outside this push. Without a known
+            # remote name fall back to the conservative full-history scan.
             if remote_sha == ZERO:
-                run(["git", "-C", toplevel, "fetch", "--quiet", "origin"])
-                # %(refname:short) under refs/remotes/origin already yields
-                # "origin/<branch>"; only drop the convenience HEAD symref
-                excl = [b for b in
-                        run(["git", "-C", toplevel, "for-each-ref",
-                             "--format=%(refname:short)", "refs/remotes/origin"]
-                            ).decode().split()
-                        if b != "origin/HEAD"]
+                known = subprocess.run(["git", "-C", toplevel, "remote",
+                                        "get-url", dest] if dest else ["false"],
+                                       stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
+                if dest and known.returncode == 0:
+                    run(["git", "-C", toplevel, "fetch", "--quiet", dest])
+                    excl = ["--remotes=" + dest]
+                else:
+                    excl = []
                 ranges = [local_sha]
             else:
                 excl = []
