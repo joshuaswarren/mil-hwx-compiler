@@ -24,7 +24,14 @@ inline constexpr std::uint32_t taskCount = 2;
 inline constexpr std::uint32_t bufs = 0x30000000;
 inline constexpr std::uint32_t text = bufs + 2 * surfaceBytes;
 inline constexpr std::uint32_t textConst = 0x280;
-inline constexpr std::uint32_t kern = text + 2 * surfaceBytes;
+/* kern moves above the entire bufs/text span (verified free on the M6
+ * harness after the 0x30020000 buf4 span): the old kern at 0x30010000
+ * collided with the harness's pre-bound kern slot (EBUSY, 5 repros). */
+inline constexpr std::uint32_t kern = 0x30060000;
+static_assert(kern >= bufs + 4 * surfaceBytes,
+              "kern IOVA overlaps the bufs/text spans");
+static_assert(kern >= text + 2 * surfaceBytes,
+              "kern IOVA overlaps the text span");
 inline constexpr std::uint32_t kernSlot = 1;
 
 // The elementwise add pack maps three 16 KiB surfaces before its text: two
