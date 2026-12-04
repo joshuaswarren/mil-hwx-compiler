@@ -306,10 +306,12 @@ inline constexpr std::uint32_t lutKernHdrDesc = 0x00009544;
 
 inline constexpr std::size_t lutPackBytes =
     detail::lutPayload0 + detail::lutSurfaceBytes + sizeof(lutPackTail);
-inline constexpr std::uint32_t lutText = 0x30010000;
-static_assert(lutText + 0x8000 <= kern,
-              "lutText/lutKern overlap the pre-bound kern slot");
-inline constexpr std::uint32_t lutKern = 0x30018000;
+inline constexpr std::uint32_t lutText = 0x30080000;
+static_assert(lutText >= kern + 0x20000,
+              "lutText overlaps the pre-bound kern slot at 0x30060000");
+static_assert(lutKern >= lutText + 0x8000,
+              "lutKern overlaps lutText");
+inline constexpr std::uint32_t lutKern = 0x30088000;
 
 // Emits the elu program. `input` is `elements` little-endian fp16 values
 // written at the 64-byte elementwise pitch over the oracle surface's input
