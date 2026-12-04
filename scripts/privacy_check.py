@@ -123,13 +123,26 @@ def main():
             local_ref, local_sha, remote_ref, remote_sha = parts
             if local_sha == ZERO:
                 continue  # deletion
+            # exclusions: origin refs whose history was already scanned
+            # when it landed on the remote; only new commits get scanned.
+            # rescanning pre-existing origin history made every new-branch
+            # push fail on old offenders outside this push.
             if remote_sha == ZERO:
-                ranges = [local_sha]  # new ref: full history, conservative
+                run(["git", "-C", toplevel, "fetch", "--quiet", "origin"])
+                # %(refname:short) under refs/remotes/origin already yields
+                # "origin/<branch>"; only drop the convenience HEAD symref
+                excl = [b for b in
+                        run(["git", "-C", toplevel, "for-each-ref",
+                             "--format=%(refname:short)", "refs/remotes/origin"]
+                            ).decode().split()
+                        if b != "origin/HEAD"]
+                ranges = [local_sha]
             else:
+                excl = []
                 ranges = ["%s..%s" % (remote_sha, local_sha)]
             for rng in ranges:
                 p = subprocess.run([sys.executable, os.path.abspath(__file__),
-                                    rng],
+                                    rng, "--not"] + excl,
                                    env={**os.environ,
                                         "PRIVACY_REPO": toplevel},
                                    stdout=subprocess.DEVNULL)
@@ -143,6 +156,7 @@ def main():
     if not os.path.isdir(repo):
         die("PRIVACY_REPO '%s' is not a directory" % repo)
     rng = args[0]
+    nots = [a for a in args[1:] if a != "--not"]  # rev-list exclusions
     base_part, sep, head_part = rng.partition("..")
     if sep:
         if not base_part or not head_part:
@@ -163,7 +177,7 @@ def main():
         sys.stderr.write("privacy-check DEBUG: repo=%s range=%s patterns=%d site=%s\n" % (
             repo, rng, len(regexes),
             os.path.isfile(os.path.join(repo, os.environ.get("PRIVACY_PATTERNS_NAME", ".private-patterns")))))
-    commits = run(["git", "-C", repo, "rev-list", rng]).decode().split()
+    commits = run(["git", "-C", repo, "rev-list", rng, "--not"] + nots).decode().split()
     hits = []
     for c in commits:
         msg = run(["git", "-C", repo, "log", "-1", "--format=%B", c])
