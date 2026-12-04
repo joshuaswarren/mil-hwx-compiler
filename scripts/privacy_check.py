@@ -140,11 +140,16 @@ def main():
                                         "get-url", dest] if dest else ["false"],
                                        stdout=subprocess.DEVNULL,
                                        stderr=subprocess.DEVNULL)
+                excl = []
                 if dest and known.returncode == 0:
-                    run(["git", "-C", toplevel, "fetch", "--quiet", dest])
-                    excl = ["--remotes=" + dest]
-                else:
-                    excl = []
+                    # a fetch hiccup (offline) must not hard-block: fall back
+                    # to the conservative full-history scan
+                    fetch = subprocess.run(["git", "-C", toplevel, "fetch",
+                                            "--quiet", dest],
+                                           stdout=subprocess.DEVNULL,
+                                           stderr=subprocess.DEVNULL)
+                    if fetch.returncode == 0:
+                        excl = ["--remotes=" + dest]
                 ranges = [local_sha]
             else:
                 excl = []
