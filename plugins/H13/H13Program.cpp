@@ -1183,7 +1183,8 @@ std::vector<std::uint8_t> packMatvecWeights(MatmulShape shape,
 /// compute descriptors: leading descriptors verbatim, the tail's flags
 /// transplanted, and the per-descriptor output-width words rescaled.
 static std::vector<std::uint8_t> matmulSubsetTask(
-    const OracleMatmulTemplate &source, std::uint32_t columns) {
+    const OracleMatmulTemplate &source, std::uint32_t columns,
+    std::uint32_t rows) {
     std::vector<std::uint8_t> task =
         taskBytesFor(source.words, source.wordCount);
     std::vector<std::size_t> offsets;
@@ -1206,10 +1207,12 @@ static std::vector<std::uint8_t> matmulSubsetTask(
     out.insert(out.end(), task.begin() + tail, task.begin() + tail + tailSize);
     for (std::uint32_t index = 1; index <= kept; ++index) {
         const std::size_t at = offsets[index];
-        storeLE32(out, at + 152 * 4, columns * 512);
+        // The output DMA span is columns*rows*2 bytes; w153 is the
+        // column-pitch word and carries no row factor.
+        storeLE32(out, at + 152 * 4, columns * rows * 2);
         storeLE32(out, at + 153 * 4, columns * 2);
-        storeLE32(out, at + 154 * 4, columns * 512);
-        storeLE32(out, at + 155 * 4, columns * 512);
+        storeLE32(out, at + 154 * 4, columns * rows * 2);
+        storeLE32(out, at + 155 * 4, columns * rows * 2);
     }
     const std::size_t at = offsets[kept];
     storeLE32(out, at, (loadLE32(out, at) & 0xff000000u) | kept);
@@ -1258,8 +1261,9 @@ Program encodeMatmulParity(MatmulShape shape, const std::uint8_t *weights,
         return program;
     }
     const auto *source = envelope ? envelope : subset;
-    program.task = subset ? matmulSubsetTask(*subset, shape.columns)
-                          : taskBytesFor(source->words, source->wordCount);
+    program.task =
+        subset ? matmulSubsetTask(*subset, shape.columns, shape.rows)
+               : taskBytesFor(source->words, source->wordCount);
     program.firstTaskBytes = source->firstTaskBytes;
     program.taskCount = subset ? shape.columns / 256 + 1 : source->taskCount;
     program.constantOffsetBytes =

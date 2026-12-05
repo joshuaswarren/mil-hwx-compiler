@@ -314,40 +314,45 @@ void checkMatvecInterleavePlaneOrder() {
 }
 
 void checkMatmulSubsetEnvelope() {
-    // {256,2048,1024} trims the 9-descriptor {256,2048,2048} envelope to
+    // {S,2048,1024} trims the 9-descriptor {S,2048,2048} envelope to
     // prologue + 3 compute descriptors + the flagged tail re-based into
-    // slot 4; verified against hardware parity on-device.
-    std::vector<std::uint8_t> weights(1024 * 2048 * 2);
-    const ane::h13::MatmulShape shape{256, 2048, 1024, false, true, false};
-    const auto program = ane::h13::encodeMatmulParity(
-        shape, weights.data(), weights.size());
-    assert(program.taskCount == 5);
-    std::vector<std::size_t> offsets;
-    for (std::size_t offset = 0;;) {
-        offsets.push_back(offset);
-        const auto next = le32(program.task, offset + 28);
-        if (!next) break;
-        offset = next;
-        assert(offsets.size() <= program.taskCount);
+    // slot 4; verified against hardware parity on-device at S=256/512.
+    // The output DMA words scale with rows*columns*2, not columns*512.
+    for (const std::uint32_t rows : {256u, 512u, 144u}) {
+        std::vector<std::uint8_t> weights(1024 * 2048 * 2);
+        const ane::h13::MatmulShape shape{rows, 2048, 1024, false, true,
+                                        false};
+        const auto program = ane::h13::encodeMatmulParity(
+            shape, weights.data(), weights.size());
+        assert(program.taskCount == 5);
+        std::vector<std::size_t> offsets;
+        for (std::size_t offset = 0;;) {
+            offsets.push_back(offset);
+            const auto next = le32(program.task, offset + 28);
+            if (!next) break;
+            offset = next;
+            assert(offsets.size() <= program.taskCount);
+        }
+        assert(offsets.size() == program.taskCount);
+        const std::size_t tail = offsets.back();
+        assert(tail + 628 == program.task.size());
+        assert((le32(program.task, tail) & 0xff000000u) == 0x03000000u);
+        assert((le32(program.task, tail) & 0x00ffffffu) == 4);
+        assert(le32(program.task, tail + 29 * 4) == 3 * 0x100000);
+        assert(le32(program.task, tail + 44 * 4) ==
+               3 * 0x100000 + 15 * 0x10000);
+        assert(le32(program.task, tail + 151 * 4) == 3 * 0x200);
+        for (std::size_t index = 1; index != 5; ++index) {
+            const auto at = offsets[index];
+            assert(le32(program.task, at + 152 * 4) == 1024 * rows * 2);
+            assert(le32(program.task, at + 153 * 4) == 1024 * 2);
+            assert(le32(program.task, at + 154 * 4) == 1024 * rows * 2);
+            assert(le32(program.task, at + 155 * 4) == 1024 * rows * 2);
+        }
+        assert(program.constants.size() == 1024 * 2048 * 2);
+        assert(program.constantOffsetBytes >= program.task.size());
+        assert(program.constantOffsetBytes % 64 == 0);
     }
-    assert(offsets.size() == program.taskCount);
-    const std::size_t tail = offsets.back();
-    assert(tail + 628 == program.task.size());
-    assert((le32(program.task, tail) & 0xff000000u) == 0x03000000u);
-    assert((le32(program.task, tail) & 0x00ffffffu) == 4);
-    assert(le32(program.task, tail + 29 * 4) == 3 * 0x100000);
-    assert(le32(program.task, tail + 44 * 4) == 3 * 0x100000 + 15 * 0x10000);
-    assert(le32(program.task, tail + 151 * 4) == 3 * 0x200);
-    for (std::size_t index = 1; index != 5; ++index) {
-        const auto at = offsets[index];
-        assert(le32(program.task, at + 152 * 4) == 1024 * 512);
-        assert(le32(program.task, at + 153 * 4) == 1024 * 2);
-        assert(le32(program.task, at + 154 * 4) == 1024 * 512);
-        assert(le32(program.task, at + 155 * 4) == 1024 * 512);
-    }
-    assert(program.constants.size() == 1024 * 2048 * 2);
-    assert(program.constantOffsetBytes >= program.task.size());
-    assert(program.constantOffsetBytes % 64 == 0);
 }
 
 void checkEncoderLinearEnvelopeHole() {
