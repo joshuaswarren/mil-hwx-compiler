@@ -1111,8 +1111,12 @@ Program encodeMatvec(std::uint32_t reduction, const std::uint8_t *weights,
 /// descriptor, so a smaller reduction keeps the whole stream and only
 /// rescales those words.
 const OracleMatmulTemplate *matmulSubsetTemplate(MatmulShape shape) {
-    if (shape.runtimeWeight || !shape.columns || shape.columns % 256 ||
-        !shape.reduction || shape.reduction % 256)
+    // Whole tiles only: a kept descriptor addresses the full one-megabyte
+    // tile, so the reduction must divide the 16-slot layout (K*16*2 into
+    // 0x10000 per slot) and the column count must fill whole tiles.
+    if (shape.runtimeWeight || !shape.columns || !shape.reduction ||
+        shape.reduction % 256 || 2048 % shape.reduction ||
+        shape.columns % (0x100000 / (shape.reduction * 2)))
         return nullptr;
     const OracleMatmulTemplate *best = nullptr;
     for (const auto &candidate : kMatmulEnvelopeTasks) {
@@ -1327,10 +1331,11 @@ Program encodeMatmulParity(MatmulShape shape, const std::uint8_t *weights,
                                   shape.reduction)
                : taskBytesFor(source->words, source->wordCount);
     program.firstTaskBytes = source->firstTaskBytes;
+    // The declared count is the emitted stream exactly: kept whole tiles
+    // plus the flagged tail (the subset gate already rejected partial
+    // tiles and reductions outside the 16-slot layout).
     program.taskCount =
-        subset ? (shape.columns * shape.reduction * 2 + 0xfffff) /
-                         0x100000 +
-                     1
+        subset ? shape.columns / (0x100000 / (shape.reduction * 2)) + 1
                : source->taskCount;
     program.constantOffsetBytes =
         subset ? (program.task.size() + 0x3f) & ~static_cast<std::size_t>(0x3f)

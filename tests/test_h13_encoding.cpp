@@ -433,6 +433,25 @@ void checkMatmulSubsetEnvelope() {
         assert(program.constantOffsetBytes >= program.task.size());
         assert(program.constantOffsetBytes % 64 == 0);
     }
+
+    // Partial tiles and reductions outside the 16-slot layout are
+    // rejected, not emitted: {256,512,256} would retain a 1024-column
+    // descriptor over 256 columns of constants, and {256,768,2048}
+    // cannot tile 48 KB sub-planes into 64 KB slots.
+    for (const ane::h13::MatmulShape bad :
+         {ane::h13::MatmulShape{256, 512, 256, false, true, false},
+          ane::h13::MatmulShape{256, 768, 2048, false, true, false},
+          ane::h13::MatmulShape{256, 1536, 1024, false, true, false}}) {
+        std::vector<std::uint8_t> weights(bad.columns * bad.reduction * 2);
+        bool threw = false;
+        try {
+            ane::h13::encodeMatmulParity(bad, weights.data(),
+                                         weights.size());
+        } catch (const std::invalid_argument &) {
+            threw = true;
+        }
+        assert(threw);
+    }
 }
 
 void checkEncoderLinearEnvelopeHole() {
