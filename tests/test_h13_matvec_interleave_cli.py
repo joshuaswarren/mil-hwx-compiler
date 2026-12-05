@@ -89,7 +89,16 @@ with tempfile.TemporaryDirectory(prefix="mil-hwx-h13-interleave-") as directory:
         manifest = json.loads((out / 'manifest.json').read_text())
         assert len(manifest['programs']) == 1, \
             f'm={m} k={k} n={n}: {[p.get("operation") for p in manifest["programs"]]}'
-        binding = manifest['programs'][0]['outputs'][0]
+        program = manifest['programs'][0]
+        # Dispatch pin: each minted row must lower to exactly one
+        # apple-parity-matvec envelope program with its task count
+        # (1 + K*N/2^19), never the slicer fanout the geometry used to take.
+        expected_tasks = 1 + k * n // (1 << 19)
+        assert program['encoder'] == 'apple-parity-matvec', \
+            f'm={m} k={k} n={n}: {program["encoder"]}'
+        assert program['taskDescriptors'] == expected_tasks, \
+            f'm={m} k={k} n={n}: {program["taskDescriptors"]} tasks'
+        binding = program['outputs'][0]
         order = binding.get('columnBlockOrder')
         if m <= 512:
             assert order is None, \
