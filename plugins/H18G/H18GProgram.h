@@ -244,7 +244,11 @@ inline std::size_t matvecStreamBytes(std::size_t kdim, std::size_t ndim) {
     std::size_t task1 = 99;
     if (ndim <= 64) task1 += 1;              // third ne-descriptor word
     if (ndim == 16) task1 -= 1;              // 0x1c dim word dropped
-    return 16 + (task0 + task1) * 4;
+    // Task headers sit on 16-byte boundaries in the text stream: zero-pad
+    // each non-final task up to the next boundary. The K!=256 task0 is 184
+    // bytes (8 mod 16) so the long-form stream is 8 bytes longer than the
+    // packed word count; at K=256 task0 is 176 bytes and needs no pad.
+    return 16 + ((task0 * 4 + 15) & ~std::size_t{15}) + task1 * 4;
 }
 
 inline std::size_t matvecWeightBytes(std::size_t kdim, std::size_t ndim) {
@@ -341,8 +345,14 @@ inline void encodeMatvec(std::uint8_t *out, const std::uint8_t *input,
     words.insert(words.end(), {0x23809346, 0, 0});
     words.insert(words.end(), {0x22001344, 0});
 
+    // Task headers are walked on 16-byte boundaries: zero-pad task0 so
+    // task1's header lands aligned (its declared count excludes the pad).
+    const std::size_t task0Pad =
+        (16 - (task0 * 4) % 16) % 16;
+    words.insert(words.end(), task0Pad / 4, 0);
+
     // task1: compute + output
-    const std::size_t task1 = streamB / 4 - 4 - task0;
+    const std::size_t task1 = streamB / 4 - 4 - task0 - task0Pad / 4;
     words.push_back(static_cast<std::uint32_t>(task1) << 16 | 1);
     const std::uint32_t hdr1 =
         ndim <= 64 ? 0 : static_cast<std::uint32_t>(wBytes / 0x10000 + wBytes / 0x100000);
