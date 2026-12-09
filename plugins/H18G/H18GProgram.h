@@ -302,8 +302,11 @@ inline void encodeMatvec(std::uint8_t *out, const std::uint8_t *input,
                                       static_cast<std::uint32_t>(inSurf), 0,
                                       static_cast<std::uint32_t>(offs[6]), 0,
                                       static_cast<std::uint32_t>(inSurf)});
-    for (std::size_t i = 0; i < kdim; ++i)
-        std::memcpy(out + offs[6] + i * rowPitch, input + i * 2, 2);
+    // The declared span strides the elements on the 64-byte row pitch, but
+    // the engine reads the payload itself dense — K*2 bytes at the surface
+    // base (wAX M6 gate: pitched embed produces wrong output, dense is
+    // fp16-exact).
+    std::memcpy(out + offs[6], input, kdim * 2);
 
     auto *generic = out + offs[0];
     writeWords(generic, {1, 0x10});
@@ -313,11 +316,22 @@ inline void encodeMatvec(std::uint8_t *out, const std::uint8_t *input,
     writeWords(generic + 0x238, {1, outputBuffer, 1, 0, 2, 0, 0, 0,
                                  static_cast<std::uint32_t>(outSurf), 0, 0xffff});
 
+    // The 16-entry weight DMA ramp fetches wBytes/16 bytes per entry, so
+    // each entry covers colsPerEntry = ndim/256 column tiles. The engine
+    // walks them strip-transposed: column tile c lands at slab slot
+    // (c % colsPerEntry) * 16 + c / colsPerEntry. At N=1024 that is wAX's
+    // verified permutation g -> 16*(g%4) + g/4; below N=512 the strip is a
+    // single column and the order is the packed order.
+    const std::size_t colsPerEntry = ndim >= 256 ? ndim / 256 : 1;
     auto *coefficients = out + offs[1] + surfaceBytes;
     for (std::size_t n = 0; n < ndim; n += tileColumns) {
+        const std::size_t col = n / tileColumns;
+        auto *slot = coefficients +
+                     ((col % colsPerEntry) * 16 + col / colsPerEntry) *
+                         kdim * tileColumns * 2;
         for (std::size_t k = 0; k < kdim; ++k) {
-            std::memcpy(coefficients, weights + (k * ndim + n) * 2, tileColumns * 2);
-            coefficients += tileColumns * 2;
+            std::memcpy(slot, weights + (k * ndim + n) * 2, tileColumns * 2);
+            slot += tileColumns * 2;
         }
     }
 

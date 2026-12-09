@@ -92,9 +92,9 @@ def until_weights(pack, kdim=W, ndim=W):
 
 
 def input_surface(pack):
-    # The input surface keeps one fp16 on every 64-byte row pitch.
+    # The input surface embeds the fp16 vector dense at its base.
     offset = struct.unpack_from("<I", pack, 0x20 + 7 * 0x20 + 16)[0]
-    return struct.unpack_from("<8192e", pack, offset)[::32]
+    return struct.unpack_from("<256e", pack, offset)
 
 
 def main():
