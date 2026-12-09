@@ -7,6 +7,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+# The K=256 pack stays byte-identical to the first device-proven emit;
+# the same dense-input layout was then verified on M6 accel0 at emitter
+# f44d011 (wAX gate: n256 CALL_ONE digest 0x8e6f34c3a5129eed == CALL_IO
+# digest, 256/256 fp16-exact vs fp64 gold).
 PACK_SHA = "32e86745d8ab452939efa72f47aaaeeda18a158b4aa49bb9022c6c651c0971cb"
 MIL = """program(1.3)
 [buildInfo = dict<string, string>({})]

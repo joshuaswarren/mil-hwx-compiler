@@ -324,8 +324,11 @@ inline void encodeMatvec(std::uint8_t *out, const std::uint8_t *input,
     // g -> 4*(g%16) + g/16; at N=512 the two 16-column halves interleave;
     // at N=256 and below, and at any non-multiple of 256, the order is
     // the packed order (the stripe form is only a bijection when
-    // N % 256 == 0 and N > 256). Verified output-exact on M6 at
-    // N = 256, 512, and 1024.
+    // N % 256 == 0 and N > 256). Verified output-exact on M6 accel0
+    // (wAX gate at f44d011): m1 K=1024 x N = 256, 512, 1024, 2048,
+    // 4096 all fp16-exact vs fp64 gold, CALL_ONE digest == CALL_IO;
+    // plus the 128-program m64k1024n2048 resident ladder
+    // (max_rel_l2 = 1.25e-4).
     const std::size_t stripes = ndim % 256 == 0 ? ndim / 256 : 1;
     auto *coefficients = out + offs[1] + surfaceBytes;
     for (std::size_t n = 0; n < ndim; n += tileColumns) {
