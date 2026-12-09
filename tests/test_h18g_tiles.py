@@ -194,14 +194,16 @@ def main():
             want = [source[(tile * 64 + n) * 1024 + k]
                     for k in range(1024) for n in range(64)]
             assert slab == want, (i, "k1024_n64 slab mismatch")
-            # task stream: K=1024 long task0, 100-word small-N task1 with the
-            # three-register ne descriptor and the zeroed kernel-size field.
+            # task stream: K=1024 long task0 (184B, padded to the 16-byte
+            # task boundary), 100-word small-N task1 with the three-register
+            # ne descriptor and the zeroed kernel-size field.
             _, off3 = sections(pack)[3]
-            ws = struct.unpack_from("<150I", pack, off3)
+            ws = struct.unpack_from("<152I", pack, off3)
             stream = ws[4:]
             assert stream[0] == 0x002E0000 and stream[9] == 0x00010001
             assert stream[10] == 1024 and stream[13] == 0x93618005
-            task1 = stream[46:]
+            assert stream[46] == 0 and stream[47] == 0
+            task1 = stream[48:]
             assert task1[0] == 0x00640001 and task1[1] == 0
             assert all(w == 0x2000 for w in task1[44:60])
             ne = task1.index(0x80049241)
