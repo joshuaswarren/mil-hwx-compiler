@@ -210,6 +210,34 @@ def main():
             assert list(task1[ne + 1:ne + 4]) == [0x10000082, 0x103C00, 0x3C00]
         print("linear [1,1024]x[384,1024]: 6 k1024_n64 packs, slabs + stream fields verified")
 
+        # Forced non-multiple-of-256 widths above 256 keep the packed slab
+        # order: the stripe-interleaved permutation only applies when
+        # N % 256 == 0 and N > 256 (it is not a bijection elsewhere; at
+        # n=384 the unguarded form collided c=1 with c=16 on slot 1).
+        for forced in (384, 640):
+            write_weights(root, forced, 1024)
+            (root / "model.mil").write_text(
+                mil_linear("[1, 1024]", "[%d, 1024]" % forced, "[1, %d]" % forced))
+            env = dict(os.environ, MIL_HWXC_H18G_EXPERIMENTAL_MATVEC="1",
+                       MIL_HWXC_H18G_MATVEC_N=str(forced))
+            args = [str(compiler), "--target", "H18G", "--mil", str(root / "model.mil"),
+                    "--model-root", str(root), "--output", str(root / ("out-fn%d" % forced)),
+                    "--input", str(root / "xk.fp16")]
+            result = subprocess.run(args, capture_output=True, text=True, env=env)
+            assert result.returncode == 0, result.stderr
+            manifest = json.loads(
+                (root / ("out-fn%d" % forced) / "manifest.json").read_bytes())
+            assert len(manifest["programs"]) == 1
+            pack = (root / ("out-fn%d" % forced) /
+                    manifest["programs"][0]["file"]).read_bytes()
+            slab = until_weights(pack, 1024, forced)
+            source = struct.unpack("<%dH" % (forced * 1024),
+                                   (root / "weights.bin").read_bytes()[128:])
+            want = [source[n * 1024 + k]
+                    for k in range(1024) for n in range(forced)]
+            assert slab == want, (forced, "non-256-multiple slab not packed")
+        print("forced MATVEC_N 384/640: non-256-multiple slabs stay packed")
+
         # Refusals.
         (root / "model.mil").write_text(
             mil_matmul("[1, 512]", "[512, 256]", "[1, 256]"))
