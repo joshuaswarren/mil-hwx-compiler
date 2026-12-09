@@ -316,19 +316,20 @@ inline void encodeMatvec(std::uint8_t *out, const std::uint8_t *input,
     writeWords(generic + 0x238, {1, outputBuffer, 1, 0, 2, 0, 0, 0,
                                  static_cast<std::uint32_t>(outSurf), 0, 0xffff});
 
-    // The 16-entry weight DMA ramp fetches wBytes/16 bytes per entry, so
-    // each entry covers colsPerEntry = ndim/256 column tiles. The engine
-    // walks them strip-transposed: column tile c lands at slab slot
-    // (c % colsPerEntry) * 16 + c / colsPerEntry. At N=1024 that is wAX's
-    // verified permutation g -> 16*(g%4) + g/4; below N=512 the strip is a
-    // single column and the order is the packed order.
-    const std::size_t colsPerEntry = ndim >= 256 ? ndim / 256 : 1;
+    // The engine fetches the coefficient slab as column tiles with a
+    // stride-(N/256) modular walk: the columns are interleaved as
+    // N/256 stripes of 16, so column tile c lands at slab slot
+    // stripes * (c % 16) + c / 16. At N=1024 that is wAX's verified
+    // g -> 4*(g%16) + g/16; at N=512 the two 16-column halves interleave;
+    // at N=256 and below the order is the packed order. Non-multiples of
+    // 256 keep the packed order (the stripe form is not a bijection
+    // there). Verified output-exact on M6 at N = 256, 512, and 1024.
+    const std::size_t stripes = ndim % 256 == 0 ? ndim / 256 : 1;
     auto *coefficients = out + offs[1] + surfaceBytes;
     for (std::size_t n = 0; n < ndim; n += tileColumns) {
         const std::size_t col = n / tileColumns;
-        auto *slot = coefficients +
-                     ((col % colsPerEntry) * 16 + col / colsPerEntry) *
-                         kdim * tileColumns * 2;
+        auto *slot = coefficients + (stripes * (col % 16) + col / 16) *
+                                        kdim * tileColumns * 2;
         for (std::size_t k = 0; k < kdim; ++k) {
             std::memcpy(slot, weights + (k * ndim + n) * 2, tileColumns * 2);
             slot += tileColumns * 2;
