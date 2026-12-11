@@ -677,9 +677,14 @@ static NSData *symbolTableCommand(uint32_t symbolOffset,
     // Apple's H13 objects keep __TEXT flags at zero even when a __DATA/__bss
     // scratch segment is present; H16G sets bit 2 with scratch, and the
     // current compiler sets bit 2 on every h17/h18 object.
-    uint32_t textSegmentFlags = (hasScratch && !textConstants) ||
-        architecture == HWXObjectArchitectureH17 ||
-        architecture == HWXObjectArchitectureH18 ? 4 : 0;
+    // Kernels that bind per-task DMA bounds accept SG_NORELOC text only
+    // beside a scratch segment; a scratch-free h17/h18 object must flag 0
+    // to load on the stock kernel even though the current Apple compiler
+    // stamps 4 there (upstream tolerates either value).
+    uint32_t textSegmentFlags = hasScratch &&
+        (!textConstants ||
+         architecture == HWXObjectArchitectureH17 ||
+         architecture == HWXObjectArchitectureH18) ? 4 : 0;
     [commands addObject:segmentRecord("__TEXT",textVM,textSegmentSize,
         textFileOffset,textSegmentSize,5,5,textSegmentFlags,textSecs,2)];
     if (hasKernel) {

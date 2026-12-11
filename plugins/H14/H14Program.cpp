@@ -670,6 +670,18 @@ Program encodeMatvecParity(Generation generation, MatvecShape shape,
     }
     program.inputs = {matvecTensor(5, shape.rows, shape.reduction)};
     program.output = matvecTensor(4, shape.rows, shape.columns);
+    if (generation == Generation::H17) {
+        // The H17 matvec task's destination tile strides the output surface
+        // out to the packed weight matrix, so the surface must cover the
+        // kernel table's span rather than just the dense rows; the kernel
+        // binds each task's DMAs on its own words and refuses a short
+        // surface. H14 keeps the weights in the constants and has no such
+        // reach; H18 is unproven and keeps the dense allocation.
+        const std::uint64_t staging = checkedMultiply(
+            shape.reduction, shape.columns, "matvec weight staging overflows") * 2;
+        program.output.allocationBytes =
+            alignTile(std::max(program.output.allocationBytes, staging));
+    }
     return program;
 }
 
