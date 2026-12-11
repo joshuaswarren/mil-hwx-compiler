@@ -307,11 +307,15 @@ static HWXObjectBinding *objectBinding(const ane::h14::TensorLayout &layout,
         @(layout.nchw[2]), @(layout.nchw[3])];
     NSUInteger batchStride = (NSUInteger)(layout.nchw[1] * layout.nchw[4]);
     NSUInteger storageBytes = (NSUInteger)(layout.nchw[0] * batchStride);
-    return [[HWXObjectBinding alloc] initWithSymbol:symbol shortName:shortName role:role
-        elementType:ANEElementTypeFP16 shape:shape
-        rowStrideBytes:(NSUInteger)layout.nchw[5]
-        planeStrideBytes:(NSUInteger)layout.nchw[4]
-        batchStrideBytes:batchStride storageByteLength:storageBytes];
+    HWXObjectBinding *binding =
+        [[HWXObjectBinding alloc] initWithSymbol:symbol shortName:shortName role:role
+            elementType:ANEElementTypeFP16 shape:shape
+            rowStrideBytes:(NSUInteger)layout.nchw[5]
+            planeStrideBytes:(NSUInteger)layout.nchw[4]
+            batchStrideBytes:batchStride storageByteLength:storageBytes];
+    binding.allocationByteLength =
+        (NSUInteger)layout.allocationBytes;
+    return binding;
 }
 
 /// Rewrites the surface BAR slots of a one- or two-input task stream. The
