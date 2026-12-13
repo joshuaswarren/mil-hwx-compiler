@@ -7,9 +7,11 @@ why it matters, and what an emit path would change.
 
 ## The two shapes
 
-`compileH18G` today emits **one ANEP program per (row, column-tile)
-pair** — `rows * tiles` slot-addressed programs, each carrying
-`taskCount = 2` task records in its section-3 task stream
+`compileH18G` today emits **one ANEP matvec program per (row,
+column-tile) pair** — `rows * tiles` slot-addressed programs (times
+two for a biased linear: each pair also gets one companion add-bias
+program; bias handling in a fused emit is a non-goal for this note),
+each carrying `taskCount = 2` task records in its section-3 task stream
 (`plugins/H14/ANEH14Compiler.mm`, `plugins/H18G/H18GProgram.h`). The
 driver retains each program independently, binds it to a resident slot
 (`slotCount = 16`, per-slot IOVAs via `slotBase`), and concatenates the
@@ -33,9 +35,12 @@ variant, callm front-loading, was measured null the same evening:
 ## Why the fused shape matters
 
 The per-tile package pays one PROCEDURE_CALL per program per decode
-step. With ~350us of floor per call, K rows batched into one fused
-call beat K serial calls by ~Kx up to the row capacity. For MTP/spec
-verify (K draft continuations as rows) this is the decode hot path.
+step. With ~350us of floor per call, one fused call covering K rows
+beats the same K rows issued as K serial calls — measured 13.86x at
+K=8 (the serial arm's eight calls each paid the ~350us floor plus the
+per-call execution; the batched arm paid one floor). The ratio grows
+with K up to the row capacity. For MTP/spec verify (K draft
+continuations as rows) this is the decode hot path.
 
 The per-tile shape keeps advantages worth preserving: multi-slot
 residency granularity, incremental load of changed weight tiles, and a
