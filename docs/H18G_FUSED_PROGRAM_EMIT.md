@@ -1,7 +1,7 @@
 # H18G fused-program emit (design note)
 
 Status: scoping note, no implementation yet. Written after the M6
-batch-K forensics session (w82/w91, 2026-12-13) proved a second,
+batch-K forensics (omarchy-ane receipt `l00-gate0-h18g-fixed3`, 2026-12-13) proved a second,
 simpler program shape on live silicon. This note records the shape,
 why it matters, and what an emit path would change.
 
@@ -24,8 +24,8 @@ the whole row span (the bench pack `l00-gate0-h18g-fixed3` runs a
 64-row matvec as a 7-task stream — section-5 word 11 = 7). One
 LOAD_PROGRAM, one retain, one PROCEDURE_CALL runs all rows.
 
-Measured on live M6 (w91 receipt, `l00-gate0-h18g-fixed3`, boot
-961612f8): K=8 row-batched = **13.86x** vs serial (5018.1us vs
+Measured on a live T8152 bench (`l00-gate0-h18g-fixed3` pack, omarchy-ane
+receipt #771): K=8 row-batched = **13.86x** vs serial (5018.1us vs
 362.1us), bit-exact batch-vs-serial outputs, 16384/16384 nonzero.
 Row-batching amortizes the ~350us firmware-ack floor through the
 single call — it amortizes *execution*, not launch. (The launch-side
@@ -78,7 +78,7 @@ replacement.
   64-row layer may exceed it — worst case the emit falls back to a
   small number of fused programs (e.g., 8 tasks each), still ~8x fewer
   calls than per-tile.
-- Driver side: does the batch-K bench path (w91's harness) take the
+- Driver side: does the batch-K bench harness take the
   fused program as-is, or does call_multi need a row-span argument?
   Current evidence: the pack carries the full row span in its stream;
   the call ran K=4/6/8 from the same program, so the row subset is a
