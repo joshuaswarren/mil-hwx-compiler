@@ -1940,6 +1940,24 @@ Program encodeExpScaledChainParity(std::uint32_t channels) {
 
 namespace {
 
+std::uint32_t normL2Mask(std::uint32_t units) {
+    const std::uint32_t pages = (units + 0x7fffu) / 0x8000u;
+    if (pages == 0 || pages >= 32)
+        throw std::invalid_argument("H14 normalization L2 page mask overflows");
+    return (std::uint32_t(1) << pages) - 1u;
+}
+
+std::uint32_t ceilLog2U32(std::uint32_t value) {
+    if (value <= 1u) return 0u;
+    std::uint32_t v = value - 1u;
+    std::uint32_t shift = 0u;
+    while (v > 0u) {
+        v >>= 1u;
+        ++shift;
+    }
+    return shift;
+}
+
 std::uint32_t fp32Bits(float value) {
     std::uint32_t bits = 0;
     std::memcpy(&bits, &value, sizeof(bits));
