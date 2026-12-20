@@ -454,6 +454,71 @@ void checkMatmulSubsetEnvelope() {
     }
 }
 
+void checkR2rbSmallSubset() {
+    using ane::h13::MatmulShape;
+    using ane::h13::supportsMatmulParity;
+    // The two-descriptor r2rb family rescales in n and k below the donor
+    // and in m either way against the m<=128 donors. Device-verified
+    // rungs on m1max-host: 32/64/96/128.
+    assert(supportsMatmulParity({128, 2048, 1024, false, true, false}));
+    assert(supportsMatmulParity({96, 2048, 1024, false, true, false}));
+    assert(supportsMatmulParity({96, 512, 2048, false, true, false}));
+    assert(supportsMatmulParity({32, 2048, 1024, false, true, false}));
+    // m1 donors only serve m1 targets and m1 targets only take m1
+    // donors; {1,2048,1024} mints as a k/n-subset of {1,2048,2048}.
+    assert(supportsMatmulParity({1, 2048, 1024, false, true, false}));
+    // m>128 stays with the megatile family (the row word map is only
+    // device-verified at m <= 128), and columns off the 256 grain
+    // refuse.
+    assert(!supportsMatmulParity({256, 512, 256, false, true, false}));
+    assert(!supportsMatmulParity({96, 2048, 1000, false, true, false}));
+
+    // {96,2048,1024} mints from the {128,2048,2048} donor; word indexes
+    // are absolute into the stream (128-byte prologue = words 0..31).
+    std::vector<std::uint8_t> weights(2048 * 1024 * 2);
+    const MatmulShape shape{96, 2048, 1024, false, true, false};
+    const auto program =
+        ane::h13::encodeMatmulParity(shape, weights.data(), weights.size());
+    assert(program.taskCount == 2);
+    assert(program.chunkedAccumulation);
+    const std::uint32_t inBytes = 96 * 2048 * 2;
+    const std::uint32_t outBytes = 96 * 1024 * 2;
+    const std::uint32_t plane = 2048 * 1024 * 2 / 16;
+    assert(le32(program.task, 1 * 4) ==
+           (0x9c0000u | (inBytes / 0x8000 - 1)));
+    assert(le32(program.task, 28 * 4) == 0x80);
+    assert(le32(program.task, 43 * 4) == 0x10000 + 2048);
+    assert(le32(program.task, 46 * 4) == 96);
+    assert(le32(program.task, 47 * 4) == 96);
+    assert(le32(program.task, 64 * 4) == 2048 * 2);
+    for (const std::uint32_t w : {63u, 65u, 66u, 123u, 124u, 224u, 225u})
+        assert(le32(program.task, w * 4) == inBytes);
+    for (const std::uint32_t w : {91u, 104u, 105u, 252u, 253u, 261u})
+        assert(le32(program.task, w * 4) == 2048u * (2 * 96 + 16));
+    for (const std::uint32_t w : {93u, 94u, 95u})
+        assert(le32(program.task, w * 4) == 96 * 256);
+    for (const std::uint32_t w : {103u, 251u})
+        assert(le32(program.task, w * 4) == 2 * 96 + 16);
+    for (const std::uint32_t w : {121u, 122u, 222u, 223u})
+        assert(le32(program.task, w * 4) == 192);
+    for (const std::uint32_t w : {202u, 207u})
+        assert(le32(program.task, w * 4) == 0x10000 + 96);
+    assert(le32(program.task, 129 * 4) ==
+           2048 * 1024 / 16384 + 5 * 1024 / 2048 - 11 * 2048 / 2048 +
+               96 / 8 - 5);
+    for (std::uint32_t i = 0; i != 15; ++i)
+        assert(le32(program.task, (158 + i) * 4) == (i + 1) * plane);
+    for (std::uint32_t i = 0; i != 16; ++i)
+        assert(le32(program.task, (173 + i) * 4) == plane);
+    assert(le32(program.task, 205 * 4) == 2048);
+    assert(le32(program.task, 206 * 4) == 1024);
+    assert(le32(program.task, 280 * 4) == outBytes);
+    assert(le32(program.task, 281 * 4) == 1024 * 2);
+    assert(le32(program.task, 282 * 4) == outBytes);
+    assert(le32(program.task, 283 * 4) == outBytes);
+    assert(program.scratchAllocationBytes == inBytes);
+}
+
 void checkEncoderLinearEnvelopeHole() {
     using ane::h13::BinaryOperation;
     using ane::h13::supportsElementwise;
@@ -586,6 +651,7 @@ int main() {
     checkMatvecValidation();
     checkMatvecInterleavePlaneOrder();
     checkMatmulSubsetEnvelope();
+    checkR2rbSmallSubset();
     checkEncoderLinearEnvelopeHole();
     checkAttentionBatchedEnvelope();
     checkEncoderUnaryEnvelope();

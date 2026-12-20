@@ -1198,8 +1198,10 @@ const OracleMatmulTemplate *matmulSmallSubsetTemplate(MatmulShape shape) {
         // serve m1 targets (k/n-rescale needs no m-words) and m1
         // targets only take m1 donors. Every other m scales through
         // the same word map.
+        // m>128 stays with the megatile family: the row word map is only
+        // device-verified at m <= 128 (rung 32/64/96/128 packs).
         if ((candidate.rows == 1) != (shape.rows == 1) ||
-            candidate.taskCount != 2 ||
+            shape.rows > 128 || candidate.taskCount != 2 ||
             candidate.transposeX || !candidate.transposeY ||
             candidate.runtimeWeight ||
             candidate.columns < shape.columns ||
