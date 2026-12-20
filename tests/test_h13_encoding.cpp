@@ -454,6 +454,113 @@ void checkMatmulSubsetEnvelope() {
     }
 }
 
+void checkR2rbSmallSubset() {
+    using ane::h13::MatmulShape;
+    using ane::h13::supportsMatmulParity;
+    // The two-descriptor r2rb family rescales in n and k below the donor
+    // and in m either way against the m<=128 donors. Device-verified
+    // rungs on m1max-host: 32/64/96/128.
+    assert(supportsMatmulParity({128, 2048, 1024, false, true, false}));
+    assert(supportsMatmulParity({96, 2048, 1024, false, true, false}));
+    assert(supportsMatmulParity({96, 512, 2048, false, true, false}));
+    assert(supportsMatmulParity({32, 2048, 1024, false, true, false}));
+    // m1 donors only serve m1 targets and m1 targets only take m1
+    // donors; {1,2048,1024} mints as a k/n-subset of {1,2048,2048}.
+    assert(supportsMatmulParity({1, 2048, 1024, false, true, false}));
+    // m>128 stays with the megatile family (the row word map is only
+    // device-verified at m <= 128), and columns off the 256 grain
+    // refuse.
+    assert(!supportsMatmulParity({256, 512, 256, false, true, false}));
+    assert(!supportsMatmulParity({96, 2048, 1000, false, true, false}));
+
+    // {96,2048,1024} mints from the {128,2048,2048} donor; word indexes
+    // are absolute into the stream (128-byte prologue = words 0..31).
+    std::vector<std::uint8_t> weights(2048 * 1024 * 2);
+    const MatmulShape shape{96, 2048, 1024, false, true, false};
+    const auto program =
+        ane::h13::encodeMatmulParity(shape, weights.data(), weights.size());
+    assert(program.taskCount == 2);
+    assert(program.chunkedAccumulation);
+    const std::uint32_t inBytes = 96 * 2048 * 2;
+    const std::uint32_t outBytes = 96 * 1024 * 2;
+    const std::uint32_t plane = 2048 * 1024 * 2 / 16;
+    assert(le32(program.task, 1 * 4) ==
+           (0x9c0000u | (inBytes / 0x8000 - 1)));
+    assert(le32(program.task, 28 * 4) == 0x80);
+    assert(le32(program.task, 43 * 4) == 0x10000 + 2048);
+    assert(le32(program.task, 46 * 4) == 96);
+    assert(le32(program.task, 47 * 4) == 96);
+    assert(le32(program.task, 64 * 4) == 2048 * 2);
+    for (const std::uint32_t w : {63u, 65u, 66u, 123u, 124u, 224u, 225u})
+        assert(le32(program.task, w * 4) == inBytes);
+    for (const std::uint32_t w : {91u, 104u, 105u, 252u, 253u, 261u})
+        assert(le32(program.task, w * 4) == 2048u * (2 * 96 + 16));
+    for (const std::uint32_t w : {93u, 94u, 95u})
+        assert(le32(program.task, w * 4) == 96 * 256);
+    for (const std::uint32_t w : {103u, 251u})
+        assert(le32(program.task, w * 4) == 2 * 96 + 16);
+    for (const std::uint32_t w : {121u, 122u, 222u, 223u})
+        assert(le32(program.task, w * 4) == 192);
+    for (const std::uint32_t w : {202u, 207u})
+        assert(le32(program.task, w * 4) == 0x10000 + 96);
+    assert(le32(program.task, 129 * 4) ==
+           2048 * 1024 / 16384 + 5 * 1024 / 2048 - 11 * 2048 / 2048 +
+               96 / 8 - 5);
+    for (std::uint32_t i = 0; i != 15; ++i)
+        assert(le32(program.task, (158 + i) * 4) == (i + 1) * plane);
+    for (std::uint32_t i = 0; i != 16; ++i)
+        assert(le32(program.task, (173 + i) * 4) == plane);
+    assert(le32(program.task, 205 * 4) == 2048);
+    assert(le32(program.task, 206 * 4) == 1024);
+    assert(le32(program.task, 280 * 4) == outBytes);
+    assert(le32(program.task, 281 * 4) == 1024 * 2);
+    assert(le32(program.task, 282 * 4) == outBytes);
+    assert(le32(program.task, 283 * 4) == outBytes);
+    assert(program.scratchAllocationBytes == inBytes);
+
+    // {1,2048,1024} mints from the {1,2048,2048} m1 donor as a pure
+    // n-subset: k and m match the donor, so the degenerate single-row
+    // words carry over untouched (w56 = 0x10230301, w103 = 0x10) rather
+    // than taking the M>1 formula values that no captured m1 stream
+    // holds -- the exact corruption the donor gate prevents.
+    {
+        std::vector<std::uint8_t> w1w(2048 * 1024 * 2);
+        const MatmulShape m1{1, 2048, 1024, false, true, false};
+        const auto p1 =
+            ane::h13::encodeMatmulParity(m1, w1w.data(), w1w.size());
+        assert(p1.taskCount == 2);
+        assert(p1.chunkedAccumulation);
+        assert(le32(p1.task, 56 * 4) == 0x10230301u);
+        assert(le32(p1.task, 103 * 4) == 0x10);
+        assert(le32(p1.task, 121 * 4) == 64);
+        assert(le32(p1.task, 206 * 4) == 1024);
+        assert(le32(p1.task, 280 * 4) == 1024 * 2);
+        assert(le32(p1.task, 129 * 4) ==
+               123 * 2048 * 1024 / 2097152 - 1);
+    }
+
+    // m1 k-subsets get the m1 word family too: the captured m1 grid
+    // carries 16*K in w91-family (no 2M+16 row band), 64*K in
+    // w123/124/224/225 (the same lane floor as w121) and the m1 w129
+    // formula -- {1,1024,2048} minted from {1,2048,2048} checks all
+    // three.
+    {
+        std::vector<std::uint8_t> w1k(1024 * 2048 * 2);
+        const MatmulShape m1k{1, 1024, 2048, false, true, false};
+        const auto p1k =
+            ane::h13::encodeMatmulParity(m1k, w1k.data(), w1k.size());
+        assert(p1k.taskCount == 2);
+        assert(le32(p1k.task, 63 * 4) == 1024 * 2);
+        assert(le32(p1k.task, 91 * 4) == 16 * 1024);
+        assert(le32(p1k.task, 104 * 4) == 16 * 1024);
+        assert(le32(p1k.task, 123 * 4) == 64 * 1024);
+        assert(le32(p1k.task, 224 * 4) == 64 * 1024);
+        assert(le32(p1k.task, 205 * 4) == 1024);
+        assert(le32(p1k.task, 129 * 4) ==
+               123 * 1024 * 2048 / 2097152 - 1);
+    }
+}
+
 void checkEncoderLinearEnvelopeHole() {
     using ane::h13::BinaryOperation;
     using ane::h13::supportsElementwise;
@@ -586,6 +693,7 @@ int main() {
     checkMatvecValidation();
     checkMatvecInterleavePlaneOrder();
     checkMatmulSubsetEnvelope();
+    checkR2rbSmallSubset();
     checkEncoderLinearEnvelopeHole();
     checkAttentionBatchedEnvelope();
     checkEncoderUnaryEnvelope();

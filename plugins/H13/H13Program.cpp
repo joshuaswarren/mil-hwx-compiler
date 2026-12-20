@@ -1176,9 +1176,74 @@ const OracleMatmulTemplate *matmulSubsetTemplate(MatmulShape shape) {
     return best;
 }
 
+/// The m<=128 r2rb family is the inverse layout: a prologue descriptor plus
+/// ONE compute descriptor that covers the whole column span, so narrower or
+/// shallower geometries keep both descriptors and only rescale the words
+/// that carry the reduction, the column count, the weight-plane addresses
+/// and the surface spans. The word map is cross-decoded from the captured
+/// m128 k/n sweep ({128,2048,2048}, {128,2048,4096}, {128,2048,8192},
+/// {128,4096,2048}) and the m64 matvec grid.
+const OracleMatmulTemplate *matmulSmallSubsetTemplate(MatmulShape shape) {
+    // Only the two-descriptor tx0/ty1 constant-weight rows are decoded;
+    // m in {16,32,64} captures as a three-descriptor stream whose second
+    // descriptor words are not yet mapped.
+    if (shape.runtimeWeight || shape.transposeX || !shape.transposeY ||
+        !shape.columns || !shape.reduction || shape.columns % 256 ||
+        shape.reduction % 256)
+        return nullptr;
+    const OracleMatmulTemplate *best = nullptr;
+    for (const auto &candidate : kMatmulEnvelopeTasks) {
+        // m=1 streams are the degenerate member (w56/w91-family take
+        // single-row values, not the m>1 formula): m1 donors only
+        // serve m1 targets (k/n-rescale needs no m-words) and m1
+        // targets only take m1 donors. Every other m scales through
+        // the same word map.
+        // m>128 stays with the megatile family: the row word map is only
+        // device-verified at m <= 128 (rung 32/64/96/128 packs).
+        if ((candidate.rows == 1) != (shape.rows == 1) ||
+            shape.rows > 128 || candidate.taskCount != 2 ||
+            candidate.transposeX || !candidate.transposeY ||
+            candidate.runtimeWeight ||
+            candidate.columns < shape.columns ||
+            candidate.reduction < shape.reduction ||
+            (candidate.columns == shape.columns &&
+             candidate.reduction == shape.reduction &&
+             candidate.rows == shape.rows))
+            continue;
+        // The decoded layout carries a 128-byte prologue: word 28 holds the
+        // byte offset of the compute descriptor.
+        if (candidate.wordCount <= 32 || candidate.words[28] != 0x80)
+            continue;
+        const int diffs = (candidate.reduction != shape.reduction) +
+                          (candidate.columns != shape.columns) +
+                          (candidate.rows != shape.rows);
+        const int bestDiffs =
+            best ? (best->reduction != shape.reduction) +
+                       (best->columns != shape.columns) +
+                       (best->rows != shape.rows)
+                 : 99;
+        const std::int64_t gap =
+            candidate.rows >= shape.rows
+                ? candidate.rows - shape.rows
+                : 0x1000000 + shape.rows - candidate.rows;
+        const std::int64_t bestGap =
+            best ? (best->rows >= shape.rows
+                        ? best->rows - shape.rows
+                        : 0x1000000 + shape.rows - best->rows)
+                 : 0;
+        if (!best || diffs < bestDiffs ||
+            (diffs == bestDiffs &&
+             (gap < bestGap ||
+              (gap == bestGap && candidate.columns * candidate.reduction <
+                                     best->columns * best->reduction))))
+            best = &candidate;
+    }
+    return best;
+}
+
 bool supportsMatmulParity(MatmulShape shape) {
     return matmulTemplate(shape) || matmulSubsetTemplate(shape) ||
-           matvecTemplate(shape);
+           matmulSmallSubsetTemplate(shape) || matvecTemplate(shape);
 }
 
 /// Apple's interleave itself, shared by the matmul and rank-3 linear
@@ -1327,12 +1392,103 @@ static std::vector<std::uint8_t> matmulSubsetTask(
     return out;
 }
 
+/// Reshapes a two-descriptor m<=128 stream: the compute descriptor covers
+/// the whole column span, so every geometry word is rewritten in place.
+/// Word map (w = 32-bit index into the stream):
+///   w1        low: input surface in 32 KB tiles minus one
+///   w43, w48  0x10000 + K (lane offset, twice)
+///   w63..66   input surface bytes (M*K*2); w64 also adds the row pitch K*2
+///   w64       K*2
+///   w91, w104, w105, w252, w253, w261   K*(2M+16): input bytes + 16 B/row
+///             (16*K at m1 -- no per-row band, per the m1 k-sweep)
+///   w123, w124, w224, w225              lane-floored input surface bytes,
+///             max(64, 2M)*K == M*K*2 for m >= 32 (64*K at m1)
+///   w129      NK/16384 + 5N/2048 - 11K/2048 + M/8 - 5  (decoded on five
+///             captures; the residual halves land on the floor);
+///             at m1 the captures fit 123*K*N/2^21 - 1 instead
+///   w158..172 sixteen weight-plane base addresses, i*NK*2/16
+///   w173..188 the plane stride NK*2/16, repeated
+///   w205      K;   w206      N
+///   w280..283 output surface: M*N*2 thrice plus the N*2 column pitch
+/// Row rescale (m-diff across {1,64,128} donors at fixed k,n):
+///   w46, w47  M;   w93..95  M*256;   w103, w251  2M+16;
+///   w121, w122, w222, w223  max(64, 2M);   w202, w207  0x10000+M.
+///   w56 is M-invariant for M>1 (m1 carries a single-row value -- m1
+///   donors are excluded, never minted from).
+static std::vector<std::uint8_t> matmulSmallSubsetTask(
+    const OracleMatmulTemplate &source, std::uint32_t columns,
+    std::uint32_t rows, std::uint32_t reduction) {
+    std::vector<std::uint8_t> task =
+        taskBytesFor(source.words, source.wordCount);
+    const std::uint32_t inputBytes = rows * reduction * 2;
+    const std::uint32_t outputBytes = rows * columns * 2;
+    const std::uint32_t planeBytes = reduction * columns * 2 / 16;
+    if (reduction != source.reduction || rows != source.rows) {
+        storeLE32(task, 1 * 4,
+                  0x9c0000 |
+                      (inputBytes >= 0x8000 ? inputBytes / 0x8000 - 1 : 0));
+        storeLE32(task, 43 * 4, 0x10000 + reduction);
+        storeLE32(task, 48 * 4, 0x10000 + reduction);
+        storeLE32(task, 64 * 4, reduction * 2);
+        for (const std::uint32_t word : {63u, 65u, 66u})
+            storeLE32(task, word * 4, inputBytes);
+        // w123-family carries the lane-floored input span: identical to
+        // inputBytes for m >= 32, 64*K at m1 (the captures' value).
+        const std::uint32_t laneBytes =
+            (2 * rows < 64 ? 64 : 2 * rows) * reduction;
+        for (const std::uint32_t word : {123u, 124u, 224u, 225u})
+            storeLE32(task, word * 4, laneBytes);
+        // w91-family: input bytes + 16 B/row for m > 1; the m1 captures
+        // carry 16*K (no per-row band).
+        const std::uint32_t rowBand =
+            rows == 1 ? 16 : 2 * rows + 16;
+        for (const std::uint32_t word :
+             {91u, 104u, 105u, 252u, 253u, 261u})
+            storeLE32(task, word * 4, reduction * rowBand);
+        storeLE32(task, 205 * 4, reduction);
+    }
+    if (rows != source.rows) {
+        storeLE32(task, 46 * 4, rows);
+        storeLE32(task, 47 * 4, rows);
+        for (const std::uint32_t word : {93u, 94u, 95u})
+            storeLE32(task, word * 4, rows * 256);
+        for (const std::uint32_t word : {103u, 251u})
+            storeLE32(task, word * 4, 2 * rows + 16);
+        const std::uint32_t lane = rows * 2 < 64 ? 64 : rows * 2;
+        for (const std::uint32_t word : {121u, 122u, 222u, 223u})
+            storeLE32(task, word * 4, lane);
+        storeLE32(task, 202 * 4, 0x10000 + rows);
+        storeLE32(task, 207 * 4, 0x10000 + rows);
+    }
+    if (columns != source.columns || rows != source.rows) {
+        storeLE32(task, 206 * 4, columns);
+        storeLE32(task, 280 * 4, outputBytes);
+        storeLE32(task, 281 * 4, columns * 2);
+        storeLE32(task, 282 * 4, outputBytes);
+        storeLE32(task, 283 * 4, outputBytes);
+    }
+    for (std::uint32_t index = 0; index != 15; ++index)
+        storeLE32(task, (158 + index) * 4, (index + 1) * planeBytes);
+    for (std::uint32_t index = 0; index != 16; ++index)
+        storeLE32(task, (173 + index) * 4, planeBytes);
+    storeLE32(task, 129 * 4,
+              rows == 1
+                  ? 123 * reduction * columns / 2097152 - 1
+                  : reduction * columns / 16384 + 5 * columns / 2048 -
+                        11 * reduction / 2048 + rows / 8 - 5);
+    return task;
+}
+
 Program encodeMatmulParity(MatmulShape shape, const std::uint8_t *weights,
                            std::size_t weightBytes) {
     const auto *envelope = matmulTemplate(shape);
     const auto *subset = envelope ? nullptr : matmulSubsetTemplate(shape);
-    const auto *legacy = envelope || subset ? nullptr : matvecTemplate(shape);
-    if (!envelope && !subset && !legacy)
+    const auto *smallSubset =
+        envelope || subset ? nullptr : matmulSmallSubsetTemplate(shape);
+    const auto *legacy = envelope || subset || smallSubset
+                             ? nullptr
+                             : matvecTemplate(shape);
+    if (!envelope && !subset && !smallSubset && !legacy)
         throw std::invalid_argument(
             "H13 matmul geometry is outside the decoded parity envelope");
     Program program;
@@ -1366,11 +1522,16 @@ Program encodeMatmulParity(MatmulShape shape, const std::uint8_t *weights,
         program.scratchAllocationBytes = legacy->scratchAllocationBytes;
         return program;
     }
-    const auto *source = envelope ? envelope : subset;
+    const auto *source = envelope    ? envelope
+                         : subset    ? subset
+                                     : smallSubset;
     program.task =
         subset ? matmulSubsetTask(*subset, shape.columns, shape.rows,
                                   shape.reduction)
-               : taskBytesFor(source->words, source->wordCount);
+        : smallSubset
+            ? matmulSmallSubsetTask(*smallSubset, shape.columns, shape.rows,
+                                    shape.reduction)
+            : taskBytesFor(source->words, source->wordCount);
     program.firstTaskBytes = source->firstTaskBytes;
     // The declared count is the emitted stream exactly: kept whole tiles
     // plus the flagged tail (the subset gate already rejected partial
@@ -1381,7 +1542,20 @@ Program encodeMatmulParity(MatmulShape shape, const std::uint8_t *weights,
     program.constantOffsetBytes =
         subset ? (program.task.size() + 0x3f) & ~static_cast<std::size_t>(0x3f)
                : source->constantOffsetBytes;
-    program.scratchAllocationBytes = source->scratchAllocationBytes;
+    // The small family's scratch is the input surface, which follows the
+    // target reduction, not the donor's.
+    program.scratchAllocationBytes =
+        smallSubset ? static_cast<std::uint64_t>(shape.rows) *
+                          shape.reduction * 2
+                    : source->scratchAllocationBytes;
+    // The m<=128 two-descriptor r2rb streams accumulate in chunked fp16:
+    // measured on-device, the captured {128,2048,2048} donor and the
+    // rescaled {128,2048,1024} subset both drift a few ulp from the fp64
+    // oracle, inside the documented chunked envelope.
+    program.chunkedAccumulation =
+        source->taskCount == 2 && source->wordCount > 32 &&
+        source->words[28] == 0x80 && !source->transposeX &&
+        source->transposeY && !source->runtimeWeight;
     return program;
 }
 
