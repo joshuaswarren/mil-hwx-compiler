@@ -536,8 +536,28 @@ void checkR2rbSmallSubset() {
         assert(le32(p1.task, 206 * 4) == 1024);
         assert(le32(p1.task, 280 * 4) == 1024 * 2);
         assert(le32(p1.task, 129 * 4) ==
-               2048 * 1024 / 16384 + 5 * 1024 / 2048 - 11 * 2048 / 2048 +
-                   1 / 8 - 5);
+               123 * 2048 * 1024 / 2097152 - 1);
+    }
+
+    // m1 k-subsets get the m1 word family too: the captured m1 grid
+    // carries 16*K in w91-family (no 2M+16 row band), 64*K in
+    // w123/124/224/225 (the same lane floor as w121) and the m1 w129
+    // formula -- {1,1024,2048} minted from {1,2048,2048} checks all
+    // three.
+    {
+        std::vector<std::uint8_t> w1k(1024 * 2048 * 2);
+        const MatmulShape m1k{1, 1024, 2048, false, true, false};
+        const auto p1k =
+            ane::h13::encodeMatmulParity(m1k, w1k.data(), w1k.size());
+        assert(p1k.taskCount == 2);
+        assert(le32(p1k.task, 63 * 4) == 1024 * 2);
+        assert(le32(p1k.task, 91 * 4) == 16 * 1024);
+        assert(le32(p1k.task, 104 * 4) == 16 * 1024);
+        assert(le32(p1k.task, 123 * 4) == 64 * 1024);
+        assert(le32(p1k.task, 224 * 4) == 64 * 1024);
+        assert(le32(p1k.task, 205 * 4) == 1024);
+        assert(le32(p1k.task, 129 * 4) ==
+               123 * 1024 * 2048 / 2097152 - 1);
     }
 }
 

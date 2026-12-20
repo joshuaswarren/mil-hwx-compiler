@@ -1400,9 +1400,12 @@ static std::vector<std::uint8_t> matmulSubsetTask(
 ///   w63..66   input surface bytes (M*K*2); w64 also adds the row pitch K*2
 ///   w64       K*2
 ///   w91, w104, w105, w252, w253, w261   K*(2M+16): input bytes + 16 B/row
-///   w123, w124, w224, w225              input surface bytes
+///             (16*K at m1 -- no per-row band, per the m1 k-sweep)
+///   w123, w124, w224, w225              lane-floored input surface bytes,
+///             max(64, 2M)*K == M*K*2 for m >= 32 (64*K at m1)
 ///   w129      NK/16384 + 5N/2048 - 11K/2048 + M/8 - 5  (decoded on five
-///             captures; the residual halves land on the floor)
+///             captures; the residual halves land on the floor);
+///             at m1 the captures fit 123*K*N/2^21 - 1 instead
 ///   w158..172 sixteen weight-plane base addresses, i*NK*2/16
 ///   w173..188 the plane stride NK*2/16, repeated
 ///   w205      K;   w206      N
@@ -1427,12 +1430,21 @@ static std::vector<std::uint8_t> matmulSmallSubsetTask(
         storeLE32(task, 43 * 4, 0x10000 + reduction);
         storeLE32(task, 48 * 4, 0x10000 + reduction);
         storeLE32(task, 64 * 4, reduction * 2);
-        for (const std::uint32_t word :
-             {63u, 65u, 66u, 123u, 124u, 224u, 225u})
+        for (const std::uint32_t word : {63u, 65u, 66u})
             storeLE32(task, word * 4, inputBytes);
+        // w123-family carries the lane-floored input span: identical to
+        // inputBytes for m >= 32, 64*K at m1 (the captures' value).
+        const std::uint32_t laneBytes =
+            (2 * rows < 64 ? 64 : 2 * rows) * reduction;
+        for (const std::uint32_t word : {123u, 124u, 224u, 225u})
+            storeLE32(task, word * 4, laneBytes);
+        // w91-family: input bytes + 16 B/row for m > 1; the m1 captures
+        // carry 16*K (no per-row band).
+        const std::uint32_t rowBand =
+            rows == 1 ? 16 : 2 * rows + 16;
         for (const std::uint32_t word :
              {91u, 104u, 105u, 252u, 253u, 261u})
-            storeLE32(task, word * 4, reduction * (2 * rows + 16));
+            storeLE32(task, word * 4, reduction * rowBand);
         storeLE32(task, 205 * 4, reduction);
     }
     if (rows != source.rows) {
@@ -1460,8 +1472,10 @@ static std::vector<std::uint8_t> matmulSmallSubsetTask(
     for (std::uint32_t index = 0; index != 16; ++index)
         storeLE32(task, (173 + index) * 4, planeBytes);
     storeLE32(task, 129 * 4,
-              reduction * columns / 16384 + 5 * columns / 2048 -
-                  11 * reduction / 2048 + rows / 8 - 5);
+              rows == 1
+                  ? 123 * reduction * columns / 2097152 - 1
+                  : reduction * columns / 16384 + 5 * columns / 2048 -
+                        11 * reduction / 2048 + rows / 8 - 5);
     return task;
 }
 
