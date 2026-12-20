@@ -1194,9 +1194,12 @@ const OracleMatmulTemplate *matmulSmallSubsetTemplate(MatmulShape shape) {
     const OracleMatmulTemplate *best = nullptr;
     for (const auto &candidate : kMatmulEnvelopeTasks) {
         // m=1 streams are the degenerate member (w56/w91-family take
-        // single-row values, not the m>1 formula): never use them as
-        // donors. Every other m scales through the same word map.
-        if (candidate.rows == 1 || candidate.taskCount != 2 ||
+        // single-row values, not the m>1 formula): m1 donors only
+        // serve m1 targets (k/n-rescale needs no m-words) and m1
+        // targets only take m1 donors. Every other m scales through
+        // the same word map.
+        if ((candidate.rows == 1) != (shape.rows == 1) ||
+            candidate.taskCount != 2 ||
             candidate.transposeX || !candidate.transposeY ||
             candidate.runtimeWeight ||
             candidate.columns < shape.columns ||
