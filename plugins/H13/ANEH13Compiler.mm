@@ -4429,6 +4429,8 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                                     program, &inputs, &constants,
                                     &manifestOperation))
                     return NO;
+                if (program.chunkedAccumulation)
+                    [chunkedAccumulations addObject:operation.results[0].name];
                 std::vector<std::uint8_t> anec = ane::h13::encodeANEC(program);
                 NSMutableArray *inputRecords =
                     [NSMutableArray arrayWithCapacity:inputs.count];

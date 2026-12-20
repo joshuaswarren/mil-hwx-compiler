@@ -147,6 +147,12 @@ struct Program {
     /// for last, 0 for a matmul, which lays the output out first, 1 for a
     /// broadcast, which puts it between the two operands.
     std::size_t outputBindingIndex = static_cast<std::size_t>(-1);
+    /// True when the stream accumulates in chunked fp16, so its output is
+    /// not bit-exact against the fp64 oracle: the m<=128 r2rb matmul family
+    /// (measured at {128,2048,2048} and {128,2048,1024}) drifts a few ulp.
+    /// The manifest marks the tensor `chunked-fp16`, which qualifies the
+    /// output under the documented chunked envelope instead of exact match.
+    bool chunkedAccumulation = false;
     /// Descriptor channels in output, input0, input1 order, before ANEC rebinding.
     std::array<std::uint32_t, 4> taskSurfaceChannels{4, 5, 6, 7};
 };
