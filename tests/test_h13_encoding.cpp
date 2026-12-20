@@ -517,6 +517,28 @@ void checkR2rbSmallSubset() {
     assert(le32(program.task, 282 * 4) == outBytes);
     assert(le32(program.task, 283 * 4) == outBytes);
     assert(program.scratchAllocationBytes == inBytes);
+
+    // {1,2048,1024} mints from the {1,2048,2048} m1 donor as a pure
+    // n-subset: k and m match the donor, so the degenerate single-row
+    // words carry over untouched (w56 = 0x10230301, w103 = 0x10) rather
+    // than taking the M>1 formula values that no captured m1 stream
+    // holds -- the exact corruption the donor gate prevents.
+    {
+        std::vector<std::uint8_t> w1w(2048 * 1024 * 2);
+        const MatmulShape m1{1, 2048, 1024, false, true, false};
+        const auto p1 =
+            ane::h13::encodeMatmulParity(m1, w1w.data(), w1w.size());
+        assert(p1.taskCount == 2);
+        assert(p1.chunkedAccumulation);
+        assert(le32(p1.task, 56 * 4) == 0x10230301u);
+        assert(le32(p1.task, 103 * 4) == 0x10);
+        assert(le32(p1.task, 121 * 4) == 64);
+        assert(le32(p1.task, 206 * 4) == 1024);
+        assert(le32(p1.task, 280 * 4) == 1024 * 2);
+        assert(le32(p1.task, 129 * 4) ==
+               2048 * 1024 / 16384 + 5 * 1024 / 2048 - 11 * 2048 / 2048 +
+                   1 / 8 - 5);
+    }
 }
 
 void checkEncoderLinearEnvelopeHole() {
