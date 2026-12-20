@@ -1193,20 +1193,44 @@ const OracleMatmulTemplate *matmulSmallSubsetTemplate(MatmulShape shape) {
         return nullptr;
     const OracleMatmulTemplate *best = nullptr;
     for (const auto &candidate : kMatmulEnvelopeTasks) {
-        if (candidate.rows != shape.rows || candidate.taskCount != 2 ||
+        // m=1 streams are the degenerate member (w56/w91-family take
+        // single-row values, not the m>1 formula): never use them as
+        // donors. Every other m scales through the same word map.
+        if (candidate.rows == 1 || candidate.taskCount != 2 ||
             candidate.transposeX || !candidate.transposeY ||
             candidate.runtimeWeight ||
             candidate.columns < shape.columns ||
             candidate.reduction < shape.reduction ||
             (candidate.columns == shape.columns &&
-             candidate.reduction == shape.reduction))
+             candidate.reduction == shape.reduction &&
+             candidate.rows == shape.rows))
             continue;
         // The decoded layout carries a 128-byte prologue: word 28 holds the
         // byte offset of the compute descriptor.
         if (candidate.wordCount <= 32 || candidate.words[28] != 0x80)
             continue;
-        if (!best || candidate.columns * candidate.reduction <
-                         best->columns * best->reduction)
+        const int diffs = (candidate.reduction != shape.reduction) +
+                          (candidate.columns != shape.columns) +
+                          (candidate.rows != shape.rows);
+        const int bestDiffs =
+            best ? (best->reduction != shape.reduction) +
+                       (best->columns != shape.columns) +
+                       (best->rows != shape.rows)
+                 : 99;
+        const std::int64_t gap =
+            candidate.rows >= shape.rows
+                ? candidate.rows - shape.rows
+                : 0x1000000 + shape.rows - candidate.rows;
+        const std::int64_t bestGap =
+            best ? (best->rows >= shape.rows
+                        ? best->rows - shape.rows
+                        : 0x1000000 + shape.rows - best->rows)
+                 : 0;
+        if (!best || diffs < bestDiffs ||
+            (diffs == bestDiffs &&
+             (gap < bestGap ||
+              (gap == bestGap && candidate.columns * candidate.reduction <
+                                     best->columns * best->reduction))))
             best = &candidate;
     }
     return best;
@@ -1378,6 +1402,11 @@ static std::vector<std::uint8_t> matmulSubsetTask(
 ///   w173..188 the plane stride NK*2/16, repeated
 ///   w205      K;   w206      N
 ///   w280..283 output surface: M*N*2 thrice plus the N*2 column pitch
+/// Row rescale (m-diff across {1,64,128} donors at fixed k,n):
+///   w46, w47  M;   w93..95  M*256;   w103, w251  2M+16;
+///   w121, w122, w222, w223  max(64, 2M);   w202, w207  0x10000+M.
+///   w56 is M-invariant for M>1 (m1 carries a single-row value -- m1
+///   donors are excluded, never minted from).
 static std::vector<std::uint8_t> matmulSmallSubsetTask(
     const OracleMatmulTemplate &source, std::uint32_t columns,
     std::uint32_t rows, std::uint32_t reduction) {
@@ -1386,9 +1415,10 @@ static std::vector<std::uint8_t> matmulSmallSubsetTask(
     const std::uint32_t inputBytes = rows * reduction * 2;
     const std::uint32_t outputBytes = rows * columns * 2;
     const std::uint32_t planeBytes = reduction * columns * 2 / 16;
-    if (reduction != source.reduction) {
+    if (reduction != source.reduction || rows != source.rows) {
         storeLE32(task, 1 * 4,
-                  0x9c0000 | (inputBytes / 0x8000 - 1));
+                  0x9c0000 |
+                      (inputBytes >= 0x8000 ? inputBytes / 0x8000 - 1 : 0));
         storeLE32(task, 43 * 4, 0x10000 + reduction);
         storeLE32(task, 48 * 4, 0x10000 + reduction);
         storeLE32(task, 64 * 4, reduction * 2);
@@ -1400,7 +1430,20 @@ static std::vector<std::uint8_t> matmulSmallSubsetTask(
             storeLE32(task, word * 4, reduction * (2 * rows + 16));
         storeLE32(task, 205 * 4, reduction);
     }
-    if (columns != source.columns) {
+    if (rows != source.rows) {
+        storeLE32(task, 46 * 4, rows);
+        storeLE32(task, 47 * 4, rows);
+        for (const std::uint32_t word : {93u, 94u, 95u})
+            storeLE32(task, word * 4, rows * 256);
+        for (const std::uint32_t word : {103u, 251u})
+            storeLE32(task, word * 4, 2 * rows + 16);
+        const std::uint32_t lane = rows * 2 < 64 ? 64 : rows * 2;
+        for (const std::uint32_t word : {121u, 122u, 222u, 223u})
+            storeLE32(task, word * 4, lane);
+        storeLE32(task, 202 * 4, 0x10000 + rows);
+        storeLE32(task, 207 * 4, 0x10000 + rows);
+    }
+    if (columns != source.columns || rows != source.rows) {
         storeLE32(task, 206 * 4, columns);
         storeLE32(task, 280 * 4, outputBytes);
         storeLE32(task, 281 * 4, columns * 2);
