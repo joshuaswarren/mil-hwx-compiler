@@ -286,7 +286,9 @@ static ANEElementType quantizedElementTypeForName(NSString *name) {
             ANEGraphOperation *dequantize = nil;
             if ([producer.operationName isEqualToString:@"dequantize"]) {
                 dequantize = producer;
-                ANEGraphValue *inner = dequantize.operands[@"input"].value;
+                ANEGraphArgument *innerArg = dequantize.operands[@"x"] ?:
+                                             dequantize.operands[@"input"];
+                ANEGraphValue *inner = innerArg.value;
                 if (inner &&
                     [inner.producer.operationName isEqualToString:@"quantize"])
                     quantize = inner.producer;
