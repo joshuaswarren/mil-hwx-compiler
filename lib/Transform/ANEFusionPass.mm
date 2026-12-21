@@ -8,6 +8,15 @@ static NSUInteger byteWidth(ANEElementType type) {
         case ANEElementTypeInt32: return 4;
         case ANEElementTypeUInt64: return 8;
         case ANEElementTypeBool: return 1;
+        case ANEElementTypeUint8: return 1;
+        case ANEElementTypeFp8E4M3:
+        case ANEElementTypeFp8E5M2: return 1;
+        case ANEElementTypeUint1:
+        case ANEElementTypeUint2:
+        case ANEElementTypeUint3:
+        case ANEElementTypeUint4:
+        case ANEElementTypeUint6:
+        case ANEElementTypeInt4:
         case ANEElementTypeString:
         case ANEElementTypeInvalid: return 0;
     }

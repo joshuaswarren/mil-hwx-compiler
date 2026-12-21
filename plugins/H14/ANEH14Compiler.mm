@@ -278,8 +278,19 @@ static NSString *stringArgument(ANEGraphArgument *argument) {
     return argument.kind == ANEGraphArgumentKindString ? argument.text : nil;
 }
 
+
 static BOOL constantValue(ANEGraphValue *value) {
     return [value.producer.operationName isEqualToString:@"const"];
+}
+
+/// Constant producers the fp16 resolver can decode into weight payloads:
+/// plain `const` tensors plus the compile-time `constexpr_affine_dequantize`
+/// and `constexpr_lut_to_dense` weight forms.
+static BOOL weightConstant(ANEGraphValue *value) {
+    if (constantValue(value)) return YES;
+    NSString *name = value.producer.operationName;
+    return [name isEqualToString:@"constexpr_affine_dequantize"] ||
+        [name isEqualToString:@"constexpr_lut_to_dense"];
 }
 
 static NSUInteger logicalBytes(ANEGraphValue *value) {
@@ -1074,7 +1085,7 @@ static BOOL matvecPlan(ANEGraphOperation *operation, const ParityTarget &target,
             @"%@ matmul requires an explicit transpose_y flag", target.name],
             operation, code(target, @"unsupported-program"));
     NSUInteger rows = 0, reduction = 0, columns = 0;
-    if (!x || !y || constantValue(x) || !constantValue(y) ||
+    if (!x || !y || constantValue(x) || !weightConstant(y) ||
         (linear && operation.arguments.count != (bias ? 3u : 2u)) ||
         !matvecGeometry(x, operation.results[0], &rows, &reduction, &columns) ||
         !tensor(y, transposeY ? @[@(columns), @(reduction)]
@@ -1097,12 +1108,12 @@ static BOOL matvecPlan(ANEGraphOperation *operation, const ParityTarget &target,
                 ? @"; also rows 64 with (reduction, columns) (2048, 2048) or (4096, 2048)"
                 : @""], operation, code(target, @"outside-parity-envelope"));
     NSUInteger count = reduction * columns;
-    NSData *weights = [ANEBlobResolver loadConstantForOperation:y.producer
+    NSData *weights = [ANEBlobResolver loadFp16ConstantForOperation:y.producer
         expectedBytes:count * 2 modelRoot:modelRoot diagnostics:diagnostics];
     if (!weights) return NO;
     NSData *biasData = nil;
     if (bias) {
-        biasData = [ANEBlobResolver loadConstantForOperation:bias.producer
+        biasData = [ANEBlobResolver loadFp16ConstantForOperation:bias.producer
             expectedBytes:columns * 2 modelRoot:modelRoot diagnostics:diagnostics];
         if (!biasData) return NO;
     }
@@ -1242,7 +1253,7 @@ static BOOL compileH18GAdd(ANEGraphFunction *function, ANEGraphOperation *op,
             return reject(diagnostics, [NSString stringWithFormat:
                 @"H18G add requires %lu input bytes (one operand tensor, fp16 little-endian)",
                 (unsigned long)tensorBytes], op, @"h18g.invalid-input");
-        bData = [ANEBlobResolver loadConstantForOperation:b.producer
+        bData = [ANEBlobResolver loadFp16ConstantForOperation:b.producer
             expectedBytes:bBytes modelRoot:modelRoot diagnostics:diagnostics];
         if (!bData) return NO;
         bBits = static_cast<const uint16_t *>(bData.bytes);
@@ -1465,7 +1476,7 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
     const BOOL flags = linear ? (op.arguments.count == (bias ? 3 : 2))
         : (op.arguments.count == 4 && boolean(op.arguments[@"transpose_x"], NO));
     NSArray<NSNumber *> *wShape = weights.type.shape;
-    if (!flags || !constantValue(weights) || !fp16Tensor(weights) || wShape.count != 2 ||
+    if (!flags || !weightConstant(weights) || !fp16Tensor(weights) || wShape.count != 2 ||
         ![wShape[transposeY ? 0 : 1] isEqualToNumber:@(columns)] ||
         ![wShape[transposeY ? 1 : 0] isEqualToNumber:@(kdim)])
         return reject(diagnostics, @"H18G requires a constant rank-2 fp16 weight matching its transpose flag",
@@ -1478,13 +1489,13 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
             @"H18G requires %lu input bytes in little-endian fp16 order (one %lu-byte row vector per program)",
             (unsigned long)(rows * kdim * 2), (unsigned long)(kdim * 2)],
                       op, @"h18g.invalid-input");
-    NSData *data = [ANEBlobResolver loadConstantForOperation:weights.producer
+    NSData *data = [ANEBlobResolver loadFp16ConstantForOperation:weights.producer
         expectedBytes:columns * kdim * 2 modelRoot:modelRoot diagnostics:diagnostics];
     if (!data) return NO;
     const uint16_t *biasBits = nullptr;
     NSData *biasData;
     if (bias) {
-        biasData = [ANEBlobResolver loadConstantForOperation:bias.producer
+        biasData = [ANEBlobResolver loadFp16ConstantForOperation:bias.producer
             expectedBytes:columns * 2 modelRoot:modelRoot diagnostics:diagnostics];
         if (!biasData) return NO;
         biasBits = static_cast<const uint16_t *>(biasData.bytes);
@@ -1642,7 +1653,8 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                 candidate, code(target, @"unsupported-multi-result-operation"));
     NSMutableArray<ANEGraphOperation *> *sourceOperations = [NSMutableArray array];
     for (ANEGraphOperation *candidate in function.operations)
-        if (![candidate.operationName isEqualToString:@"const"])
+        if (![candidate.operationName isEqualToString:@"const"] &&
+            ![candidate.operationName hasPrefix:@"constexpr_"])
             [sourceOperations addObject:candidate];
     if (!sourceOperations.count)
         return reject(diagnostics, [NSString stringWithFormat:
@@ -2071,7 +2083,7 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                         @"h14.chain-unrepresentable-edge: cannot fold a second constant bias add onto an already biased linear operation",
                         chainBiasAddOp, @"h14.chain-unrepresentable-edge");
                 matvecBias = [ANEBlobResolver
-                    loadConstantForOperation:chainBiasValue.producer
+                    loadFp16ConstantForOperation:chainBiasValue.producer
                     expectedBytes:matvecShape.columns * 2
                     modelRoot:modelRoot diagnostics:diagnostics];
                 if (!matvecBias) return NO;
@@ -2081,13 +2093,13 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                 convolution.shape.groups * convolution.shape.kernel *
                 convolution.shape.kernelWidth;
             convWeights = [ANEBlobResolver
-                loadConstantForOperation:convolution.weight.producer
+                loadFp16ConstantForOperation:convolution.weight.producer
                 expectedBytes:convolution.shape.output.channels * reduction * 2
                 modelRoot:modelRoot diagnostics:diagnostics];
             if (!convWeights) return NO;
             if (convolution.bias) {
                 convBias = [ANEBlobResolver
-                    loadConstantForOperation:convolution.bias.producer
+                    loadFp16ConstantForOperation:convolution.bias.producer
                     expectedBytes:convolution.shape.output.channels * 2
                     modelRoot:modelRoot diagnostics:diagnostics];
                 if (!convBias) return NO;

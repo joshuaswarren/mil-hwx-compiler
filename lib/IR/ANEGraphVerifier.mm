@@ -1,5 +1,8 @@
 #import "ANEGraphVerifier.h"
 
+#include <cmath>
+#include <cstdlib>
+
 @implementation ANEGraphVerifier
 
 + (void)emit:(ANEDiagnosticEngine *)diagnostics
@@ -152,17 +155,23 @@
         }
         if ([name isEqualToString:@"quantize"] &&
             (input.value.type.elementType != ANEElementTypeFP16 ||
-             result.type.elementType != ANEElementTypeInt8)) {
+             (result.type.elementType != ANEElementTypeInt8 &&
+              result.type.elementType != ANEElementTypeUint8 &&
+              result.type.elementType != ANEElementTypeFp8E4M3 &&
+              result.type.elementType != ANEElementTypeFp8E5M2))) {
             [self emit:diagnostics code:@"ane.verify.quantize-type"
-                message:@"initial quantize path requires fp16 to int8"
+                message:@"quantize path requires fp16 to int8, uint8, fp8e4m3fn, or fp8e5m2"
               operation:operation];
             return NO;
         }
         if ([name isEqualToString:@"dequantize"] &&
-            (input.value.type.elementType != ANEElementTypeInt8 ||
-             result.type.elementType != ANEElementTypeFP16)) {
+            (result.type.elementType != ANEElementTypeFP16 ||
+             (input.value.type.elementType != ANEElementTypeInt8 &&
+              input.value.type.elementType != ANEElementTypeUint8 &&
+              input.value.type.elementType != ANEElementTypeFp8E4M3 &&
+              input.value.type.elementType != ANEElementTypeFp8E5M2))) {
             [self emit:diagnostics code:@"ane.verify.dequantize-type"
-                message:@"initial dequantize path requires int8 to fp16"
+                message:@"dequantize path requires int8, uint8, fp8e4m3fn, or fp8e5m2 to fp16"
               operation:operation];
             return NO;
         }
@@ -179,6 +188,182 @@
                 message:@"initial convolution path requires fp16 tensors"
               operation:operation];
             return NO;
+        }
+    }
+    return YES;
+}
+
+/// Resolves a `const` SSA value's `val` attribute to a string literal
+/// (`string("...")` call or bare string).
++ (NSString *)stringConstantForValue:(ANEGraphValue *)value {
+    if (!value || value.type.kind != ANEValueTypeKindScalar ||
+        value.type.elementType != ANEElementTypeString ||
+        ![value.producer.operationName isEqualToString:@"const"] ||
+        value.producer.results.count != 1)
+        return nil;
+    ANEGraphArgument *val = value.producer.attributes[@"val"];
+    if (val.kind == ANEGraphArgumentKindCall &&
+        [val.calleeName isEqualToString:@"string"] &&
+        val.callArguments.count == 1)
+        val = val.callArguments[0].value;
+    return val.kind == ANEGraphArgumentKindString ? val.text : nil;
+}
+
+/// Resolves a scalar `const` SSA value (`fp16(...)`, `int8(...)`, `int32(...)`
+/// or a bare numeric literal) to a double.
++ (NSNumber *)scalarConstantForValue:(ANEGraphValue *)value {
+    if (!value || value.type.kind != ANEValueTypeKindScalar ||
+        ![value.producer.operationName isEqualToString:@"const"] ||
+        value.producer.results.count != 1)
+        return nil;
+    ANEGraphArgument *val = value.producer.attributes[@"val"];
+    if (val.kind == ANEGraphArgumentKindCall && val.callArguments.count == 1)
+        val = val.callArguments[0].value;
+    if (val.kind != ANEGraphArgumentKindInteger &&
+        val.kind != ANEGraphArgumentKindFloatingPoint)
+        return nil;
+    const char *text = val.text.UTF8String;
+    if (!text) return nil;
+    char *end = nullptr;
+    double parsed = strtod(text, &end);
+    if (end == text || *end || !std::isfinite(parsed)) return nil;
+    return @(parsed);
+}
+
+/// Resolves an operand/attribute that may be an SSA `const` value or an
+/// inline scalar literal to a double.
++ (NSNumber *)scalarConstantForArgument:(ANEGraphArgument *)argument
+                              value:(nullable ANEGraphValue *)value {
+    if (value) return [self scalarConstantForValue:value];
+    if (!argument) return nil;
+    if (argument.kind == ANEGraphArgumentKindCall &&
+        argument.callArguments.count == 1)
+        argument = argument.callArguments[0].value;
+    if (argument.kind != ANEGraphArgumentKindInteger &&
+        argument.kind != ANEGraphArgumentKindFloatingPoint)
+        return nil;
+    const char *text = argument.text.UTF8String;
+    if (!text) return nil;
+    char *end = nullptr;
+    double parsed = strtod(text, &end);
+    if (end == text || *end || !std::isfinite(parsed)) return nil;
+    return @(parsed);
+}
+
+static ANEElementType quantizedElementTypeForName(NSString *name) {
+    if ([name isEqualToString:@"int8"]) return ANEElementTypeInt8;
+    if ([name isEqualToString:@"uint8"]) return ANEElementTypeUint8;
+    if ([name isEqualToString:@"fp8e4m3fn"] ||
+        [name isEqualToString:@"fp8e4m3"]) return ANEElementTypeFp8E4M3;
+    if ([name isEqualToString:@"fp8e5m2"]) return ANEElementTypeFp8E5M2;
+    return ANEElementTypeInvalid;
+}
+
+/// 8-bit fusion rules measured on the ANE ( Workbook #224 / anemll HWX
+/// findings): a quantize/dequantize pair on a matmul/conv operand fuses into
+/// the consumer only for int8/uint8 with zero point 0 and a constant scale,
+/// or fp8e4m3fn with a constant scale whose dequantized operand values stay
+/// at or below 64 (the e4m3 code range tops out at 448). fp8e5m2 compiles but
+/// crashes the call, a -128 zero point or a minval clamp breaks fusion into
+/// explicit conversion tasks, and a runtime scale rejects the program.
++ (BOOL)verifyQuantizedFusion:(ANEGraphFunction *)function
+                   diagnostics:(ANEDiagnosticEngine *)diagnostics {
+    for (ANEGraphOperation *consumer in function.operations) {
+        NSString *consumerName = consumer.operationName;
+        if (![consumerName isEqualToString:@"matmul"] &&
+            ![consumerName isEqualToString:@"linear"] &&
+            ![consumerName isEqualToString:@"conv"])
+            continue;
+        NSMutableArray<ANEGraphArgument *> *operands =
+            [NSMutableArray array];
+        for (ANEGraphArgument *operand in consumer.operands.allValues)
+            [operands addObject:operand];
+        for (ANEGraphArgument *operand in operands) {
+            ANEGraphValue *value = operand.value;
+            ANEGraphOperation *producer = value.producer;
+            if (!producer) continue;
+            ANEGraphOperation *quantize = nil;
+            ANEGraphOperation *dequantize = nil;
+            if ([producer.operationName isEqualToString:@"dequantize"]) {
+                dequantize = producer;
+                ANEGraphValue *inner = dequantize.operands[@"input"].value;
+                if (inner &&
+                    [inner.producer.operationName isEqualToString:@"quantize"])
+                    quantize = inner.producer;
+            } else if ([producer.operationName isEqualToString:@"quantize"]) {
+                quantize = producer;
+            } else {
+                continue;
+            }
+            if (!quantize) continue;
+            ANEGraphArgument *(^named)(ANEGraphOperation *, NSString *) =
+                ^ANEGraphArgument *(ANEGraphOperation *op, NSString *key) {
+                    ANEGraphArgument *argument = op.arguments[key];
+                    return argument ? argument : op.attributes[key];
+                };
+            ANEGraphArgument *dtypeArg = named(quantize, @"output_dtype");
+            NSString *dtypeName = [self stringConstantForValue:dtypeArg.value];
+            if (!dtypeName && dtypeArg.kind == ANEGraphArgumentKindCall &&
+                [dtypeArg.calleeName isEqualToString:@"string"] &&
+                dtypeArg.callArguments.count == 1)
+                dtypeName = dtypeArg.callArguments[0].value.text;
+            ANEElementType dtype = quantizedElementTypeForName(dtypeName);
+            if (dtype == ANEElementTypeInvalid ||
+                dtype != quantize.results[0].type.elementType) {
+                [self emit:diagnostics code:@"ane.verify.quantize-dtype"
+                    message:@"8-bit fusion requires output_dtype int8, uint8, fp8e4m3fn, or fp8e5m2 matching the result type"
+                  operation:quantize];
+                return NO;
+            }
+            if (dtype == ANEElementTypeFp8E5M2) {
+                [self emit:diagnostics code:@"ane.verify.fp8-e5m2"
+                    message:@"fp8e5m2 quantize/dequantize pairs compile but crash the ANE call; use fp8e4m3fn"
+                  operation:quantize];
+                return NO;
+            }
+            // A nonzero zero point (the -128/minval spelling included) or a
+            // minval clamp breaks HWX fusion into explicit fp16 conversion.
+            ANEGraphArgument *zpArg = named(quantize, @"zero_point");
+            NSNumber *zp = [self scalarConstantForArgument:zpArg
+                value:zpArg.kind == ANEGraphArgumentKindValue ? zpArg.value : nil];
+            if (zp && zp.longLongValue != 0) {
+                [self emit:diagnostics code:@"ane.verify.quant-fusion-zero-point"
+                    message:[NSString stringWithFormat:
+                        @"quantize zero_point %lld breaks HWX fusion (only zero point 0 fuses)",
+                        zp.longLongValue]
+                  operation:quantize];
+                return NO;
+            }
+            if (named(quantize, @"minval")) {
+                [self emit:diagnostics code:@"ane.verify.quant-fusion-minval"
+                    message:@"a minval-clamped quantize breaks HWX fusion into explicit fp16 conversion"
+                  operation:quantize];
+                return NO;
+            }
+            ANEGraphArgument *qScaleArg = named(quantize, @"scale");
+            NSNumber *qScale = [self scalarConstantForArgument:qScaleArg
+                value:qScaleArg.kind == ANEGraphArgumentKindValue ? qScaleArg.value : nil];
+            ANEGraphArgument *dScaleArg = dequantize
+                ? named(dequantize, @"scale") : nil;
+            NSNumber *dScale = dScaleArg
+                ? [self scalarConstantForArgument:dScaleArg
+                    value:dScaleArg.kind == ANEGraphArgumentKindValue ? dScaleArg.value : nil]
+                : nil;
+            if (!qScale || (dequantize && !dScale) ||
+                qScale.doubleValue <= 0 ||
+                (dScale && dScale.doubleValue <= 0)) {
+                [self emit:diagnostics code:@"ane.verify.quant-fusion-scale"
+                    message:@"8-bit fusion requires a positive constant scale on both quantize and dequantize"
+                  operation:quantize];
+                return NO;
+            }
+            if (dtype == ANEElementTypeFp8E4M3 && dequantize &&
+                dScale.doubleValue * 448.0 > 64.0) {
+                [self emit:diagnostics code:@"ane.verify.fp8-e4m3-range"
+                    message:@"fp8e4m3 fusion keeps operand values at or below 64; the dequantize scale must satisfy scale * 448 <= 64"
+                  operation:dequantize];
+                return NO;
+            }
         }
     }
     return YES;
@@ -219,6 +404,8 @@
         for (ANEGraphOperation *operation in function.operations)
             if (![self verifyOperation:operation diagnostics:diagnostics])
                 return NO;
+        if (![self verifyQuantizedFusion:function diagnostics:diagnostics])
+            return NO;
     }
     return YES;
 }
