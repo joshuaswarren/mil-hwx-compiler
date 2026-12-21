@@ -242,7 +242,8 @@ def test_h18g_lut_weight(tmp):
 
 
 def fusion_mil(dtype, result_dtype, zp=None, minval=None,
-               scale="fp16(0x1p-3)", dq_scale="fp16(0x1p-3)"):
+               scale="fp16(0x1p-3)", dq_scale="fp16(0x1p-3)",
+               deq_key="input"):
     zp_decl = ""
     zp_arg = ""
     if zp is not None:
@@ -263,7 +264,7 @@ def fusion_mil(dtype, result_dtype, zp=None, minval=None,
         fp16 qs = const()[name = string("qs"), val = {scale}];
         fp16 dqs = const()[name = string("dqs"), val = {dq_scale}];
 {zp_decl}{mv_decl}        tensor<{result_dtype}, [1, 8]> q = quantize(input = x, output_dtype = qd, scale = qs{zp_arg}{mv_arg})[name = string("q")];
-        tensor<fp16, [1, 8]> dq = dequantize(input = q, scale = dqs)[name = string("dq")];
+        tensor<fp16, [1, 8]> dq = dequantize({deq_key} = q, scale = dqs)[name = string("dq")];
         bool f = const()[name = string("f"), val = bool(false)];
         tensor<fp16, [1, 8]> y = matmul(transpose_x = f, transpose_y = f, x = dq, y = w)[name = string("mm")];
     }} -> (y);
@@ -315,6 +316,11 @@ def test_fusion_refusals(tmp):
     expect_refusal(tmp, "fuse_runtime_scale",
                    fusion_mil_runtime_scale(),
                    "ane.verify.quant-fusion-scale")
+    # verifyOperation accepts dequantize's input as `x` or `input`; the fusion
+    # check must link the quantize under either spelling.
+    expect_refusal(tmp, "fuse_e5m2_xkey",
+                   fusion_mil("fp8e5m2", "fp8e5m2", deq_key="x"),
+                   "ane.verify.fp8-e5m2")
 
 
 def test_fusion_accepts(tmp):
