@@ -146,6 +146,15 @@ static NSString *elementTypeName(ANEElementType type) {
         case ANEElementTypeInt32: return @"int32";
         case ANEElementTypeUInt64: return @"uint64";
         case ANEElementTypeBool: return @"bool";
+        case ANEElementTypeUint1: return @"uint1";
+        case ANEElementTypeUint2: return @"uint2";
+        case ANEElementTypeUint3: return @"uint3";
+        case ANEElementTypeUint4: return @"uint4";
+        case ANEElementTypeUint6: return @"uint6";
+        case ANEElementTypeUint8: return @"uint8";
+        case ANEElementTypeInt4: return @"int4";
+        case ANEElementTypeFp8E4M3: return @"fp8e4m3fn";
+        case ANEElementTypeFp8E5M2: return @"fp8e5m2";
         case ANEElementTypeString: return @"string";
         default: return @"?";
     }

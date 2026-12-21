@@ -1247,8 +1247,19 @@ static void addSlice(NSMutableDictionary *record, ANEGraphValue *value,
         @"physicalElements": @(physical)};
 }
 
+
 static BOOL constantValue(ANEGraphValue *value) {
     return [value.producer.operationName isEqualToString:@"const"];
+}
+
+/// Constant producers the fp16 resolver can decode into weight payloads:
+/// plain `const` tensors plus the compile-time `constexpr_affine_dequantize`
+/// and `constexpr_lut_to_dense` weight forms.
+static BOOL weightConstant(ANEGraphValue *value) {
+    if (constantValue(value)) return YES;
+    NSString *name = value.producer.operationName;
+    return [name isEqualToString:@"constexpr_affine_dequantize"] ||
+        [name isEqualToString:@"constexpr_lut_to_dense"];
 }
 
 static NSString *stringArgument(ANEGraphArgument *argument) {
@@ -1556,7 +1567,7 @@ static NSData *perChannelConstantData(ANEGraphValue *value, NSUInteger channels,
         data = dense;
     } else if (payload.kind == ANEGraphArgumentKindCall &&
                [payload.calleeName isEqualToString:@"BLOBFILE"]) {
-        data = [ANEBlobResolver loadConstantForOperation:producer
+        data = [ANEBlobResolver loadFp16ConstantForOperation:producer
             expectedBytes:channels * 2 modelRoot:modelRoot diagnostics:diagnostics];
     }
     if (!data) {
@@ -1935,7 +1946,7 @@ static NSData *linearBiasData(ANEGraphValue *bias, NSUInteger columns,
         data = dense;
     } else if (!data && payload.kind == ANEGraphArgumentKindCall &&
                [payload.calleeName isEqualToString:@"BLOBFILE"]) {
-        data = [ANEBlobResolver loadConstantForOperation:producer
+        data = [ANEBlobResolver loadFp16ConstantForOperation:producer
             expectedBytes:columns * 2 modelRoot:modelRoot diagnostics:diagnostics];
     }
     if (!data) {
@@ -2006,7 +2017,7 @@ static H13BatchedParse batchedMatmulParse(ANEGraphOperation *operation,
     shape->columns = static_cast<std::uint32_t>(columns);
     shape->transposeX = transposeX;
     shape->transposeY = transposeY;
-    shape->runtimeWeight = !constantValue(y);
+    shape->runtimeWeight = !weightConstant(y);
     return H13BatchedParseYes;
 }
 
@@ -2048,7 +2059,7 @@ static ANEGraphOperation *ffnChainOperation(
     if (!fp16Tensor(x) || x.type.shape.count != 3 ||
         !boolean(first.arguments[@"transpose_x"], NO) ||
         !boolean(first.arguments[@"transpose_y"], YES) ||
-        !weight1 || !constantValue(weight1) || weight1.type.shape.count != 2)
+        !weight1 || !weightConstant(weight1) || weight1.type.shape.count != 2)
         return nil;
     const NSUInteger inner = x.type.shape[2].unsignedIntegerValue;
     const NSUInteger middle = weight1.type.shape[0].unsignedIntegerValue;
@@ -2073,7 +2084,7 @@ static ANEGraphOperation *ffnChainOperation(
         !boolean(second.arguments[@"transpose_x"], NO) ||
         !boolean(second.arguments[@"transpose_y"], YES)) return nil;
     ANEGraphValue *weight2 = second.operands[@"y"].value;
-    if (!weight2 || !constantValue(weight2) || weight2.type.shape.count != 2 ||
+    if (!weight2 || !weightConstant(weight2) || weight2.type.shape.count != 2 ||
         weight2.type.shape[1].unsignedIntegerValue != middle)
         return nil;
     const NSUInteger columns =
@@ -2160,7 +2171,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             if (!whole) {
                 whole = synthesizedConstants[y.name];
                 if (!whole) {
-                    whole = [ANEBlobResolver loadConstantForOperation:y.producer
+                    whole = [ANEBlobResolver loadFp16ConstantForOperation:y.producer
                         expectedBytes:plan.elements * 2 modelRoot:modelRoot
                         diagnostics:diagnostics];
                     if (!whole) return NO;
@@ -2296,7 +2307,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                 NSData *data = resolvedConstants[affine.name];
                 if (!data) {
                     data = [ANEBlobResolver
-                        loadConstantForOperation:affine.producer
+                        loadFp16ConstantForOperation:affine.producer
                         expectedBytes:elements * 2
                         modelRoot:modelRoot diagnostics:diagnostics];
                     if (!data) return NO;
@@ -2323,7 +2334,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             convolution.shape.kernelWidth;
         NSData *weights = resolvedConstants[convolution.weight.name];
         if (!weights) {
-            weights = [ANEBlobResolver loadConstantForOperation:convolution.weight.producer
+            weights = [ANEBlobResolver loadFp16ConstantForOperation:convolution.weight.producer
                 expectedBytes:convolution.shape.output.channels * reduction * 2
                 modelRoot:modelRoot diagnostics:diagnostics];
             if (!weights) return NO;
@@ -2435,7 +2446,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                             wholeData = dense;
                         } else if (payload.kind == ANEGraphArgumentKindCall &&
                                    [payload.calleeName isEqualToString:@"BLOBFILE"]) {
-                            wholeData = [ANEBlobResolver loadConstantForOperation:producer
+                            wholeData = [ANEBlobResolver loadFp16ConstantForOperation:producer
                                 expectedBytes:elements * 2 modelRoot:modelRoot
                                 diagnostics:diagnostics];
                             if (!wholeData)
@@ -2519,7 +2530,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                     ? batched.reduction : batched.columns;
                 NSData *dense = resolvedConstants[weight.name];
                 if (!dense) {
-                    dense = [ANEBlobResolver loadConstantForOperation:weight.producer
+                    dense = [ANEBlobResolver loadFp16ConstantForOperation:weight.producer
                         expectedBytes:(NSUInteger)batched.batch * packRows * packCols * 2
                         modelRoot:modelRoot diagnostics:diagnostics];
                     if (!dense) return NO;
@@ -2555,7 +2566,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             return YES;
         }
         const BOOL runtimeWeight =
-            !constantValue(y) && !synthesizedConstants[y.name];
+            !weightConstant(y) && !synthesizedConstants[y.name];
         ane::h13::MatmulShape parityShape{};
         if (runtimeWeight) {
             // Both operands runtime: attention's QK^T and PV. Apple stages the
@@ -2643,7 +2654,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
         NSUInteger count = columns * reduction;
         NSData *weights = synthesizedWeight ?: resolvedConstants[y.name];
         if (!weights) {
-            weights = [ANEBlobResolver loadConstantForOperation:y.producer
+            weights = [ANEBlobResolver loadFp16ConstantForOperation:y.producer
                 expectedBytes:count * 2 modelRoot:modelRoot diagnostics:diagnostics];
             if (!weights) return NO;
             resolvedConstants[y.name] = weights;
@@ -2726,13 +2737,13 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             return reject(diagnostics,
                 @"H13 linear requires positive fp16 x rows and a matching output shape",
                 operation, @"h13.invalid-linear");
-        if (!weight || !constantValue(weight))
+        if (!weight || !weightConstant(weight))
             return reject(diagnostics,
                 @"H13 linear requires a constant weight tensor", operation,
                 @"h13.linear-nonconstant-weight");
         NSData *weights = resolvedConstants[weight.name];
         if (!weights) {
-            weights = [ANEBlobResolver loadConstantForOperation:weight.producer
+            weights = [ANEBlobResolver loadFp16ConstantForOperation:weight.producer
                 expectedBytes:columns * reduction * 2
                 modelRoot:modelRoot diagnostics:diagnostics];
             if (!weights) return NO;
@@ -2744,7 +2755,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             biasData = resolvedConstants[bias.name];
             if (!biasData) {
                 biasData = [ANEBlobResolver
-                    loadConstantForOperation:bias.producer
+                    loadFp16ConstantForOperation:bias.producer
                     expectedBytes:columns * 2
                     modelRoot:modelRoot diagnostics:diagnostics];
                 if (!biasData) return NO;
@@ -2806,7 +2817,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                 operation, @"h13.invalid-ffn-chain");
         NSData *weights1 = resolvedConstants[weight1.name];
         if (!weights1) {
-            weights1 = [ANEBlobResolver loadConstantForOperation:weight1.producer
+            weights1 = [ANEBlobResolver loadFp16ConstantForOperation:weight1.producer
                 expectedBytes:middle * reduction * 2
                 modelRoot:modelRoot diagnostics:diagnostics];
             if (!weights1) return NO;
@@ -2814,14 +2825,14 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
         }
         NSData *biasData1 = resolvedConstants[bias1.name];
         if (!biasData1) {
-            biasData1 = [ANEBlobResolver loadConstantForOperation:bias1.producer
+            biasData1 = [ANEBlobResolver loadFp16ConstantForOperation:bias1.producer
                 expectedBytes:middle * 2 modelRoot:modelRoot diagnostics:diagnostics];
             if (!biasData1) return NO;
             resolvedConstants[bias1.name] = biasData1;
         }
         NSData *weights2 = resolvedConstants[weight2.name];
         if (!weights2) {
-            weights2 = [ANEBlobResolver loadConstantForOperation:weight2.producer
+            weights2 = [ANEBlobResolver loadFp16ConstantForOperation:weight2.producer
                 expectedBytes:middle * columns * 2
                 modelRoot:modelRoot diagnostics:diagnostics];
             if (!weights2) return NO;
@@ -2829,7 +2840,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
         }
         NSData *biasData2 = resolvedConstants[bias2.name];
         if (!biasData2) {
-            biasData2 = [ANEBlobResolver loadConstantForOperation:bias2.producer
+            biasData2 = [ANEBlobResolver loadFp16ConstantForOperation:bias2.producer
                 expectedBytes:columns * 2 modelRoot:modelRoot diagnostics:diagnostics];
             if (!biasData2) return NO;
             resolvedConstants[bias2.name] = biasData2;
@@ -2953,7 +2964,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             ANEGraphValue *xValue = operation.operands[@"x"].value;
             NSData *payload = resolvedConstants[xValue.name];
             if (!payload) {
-                payload = [ANEBlobResolver loadConstantForOperation:xValue.producer
+                payload = [ANEBlobResolver loadFp16ConstantForOperation:xValue.producer
                     expectedBytes:2 modelRoot:modelRoot
                     diagnostics:diagnostics];
                 if (!payload) return NO;
@@ -3144,7 +3155,8 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
     }
     NSMutableArray<ANEGraphOperation *> *sourceOperations = [NSMutableArray array];
     for (ANEGraphOperation *candidate in function.operations)
-        if (![candidate.operationName isEqualToString:@"const"])
+        if (![candidate.operationName isEqualToString:@"const"] &&
+            ![candidate.operationName hasPrefix:@"constexpr_"])
             [sourceOperations addObject:candidate];
     if (!sourceOperations.count)
         return reject(diagnostics, @"H13 requires at least one operation");
@@ -3697,7 +3709,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             ANEGraphValue *weight = linear ? arguments[@"weight"].value
                                            : arguments[@"y"].value;
             ANEGraphValue *bias = linear ? arguments[@"bias"].value : nil;
-            if (linear && (!weight || !constantValue(weight)))
+            if (linear && (!weight || !weightConstant(weight)))
                 return reject(diagnostics,
                     @"H13 linear requires a constant weight tensor", candidate,
                     @"h13.linear-nonconstant-weight");
@@ -3727,7 +3739,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                     biasMode = ane::h13::LinearBiasMode::Uniform;
                     NSData *biasData = resolvedConstants[bias.name];
                     if (!biasData) {
-                        biasData = [ANEBlobResolver loadConstantForOperation:
+                        biasData = [ANEBlobResolver loadFp16ConstantForOperation:
                             bias.producer expectedBytes:columns * 2
                             modelRoot:modelRoot diagnostics:diagnostics];
                         if (!biasData) return NO;
@@ -3776,7 +3788,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                         candidate, @"h13.invalid-linear");
                 NSData *weights = resolvedConstants[weight.name];
                 if (!weights) {
-                    weights = [ANEBlobResolver loadConstantForOperation:weight.producer
+                    weights = [ANEBlobResolver loadFp16ConstantForOperation:weight.producer
                         expectedBytes:columns * reduction * 2
                         modelRoot:modelRoot diagnostics:diagnostics];
                     if (!weights) return NO;
@@ -3986,7 +3998,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                     @"transpose_y": booleanArgument(YES, candidate.range),
                 };
             const BOOL runtimeWeight = !linear && weight &&
-                !constantValue(weight) && !synthesizedConstants[weight.name];
+                !weightConstant(weight) && !synthesizedConstants[weight.name];
             // A decoded batched geometry must reach the whole-op batched
             // encoder: its reduction is the batch's inner span, and slicing
             // it per 512 columns would dissolve the per-batch task groups.
@@ -4174,7 +4186,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                 [operation.operationName isEqualToString:@"ffn-chain"];
             ANEGraphValue *secondOperand = operation.operands[@"y"].value;
             BOOL runtimeWeight = matmul && secondOperand &&
-                !constantValue(secondOperand) &&
+                !weightConstant(secondOperand) &&
                 !synthesizedConstants[secondOperand.name];
             ane::h13::BatchedMatmulShape batchedShape{};
             BOOL batched = matmul &&

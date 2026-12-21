@@ -8,6 +8,16 @@
     if ([name isEqualToString:@"int8"]) return ANEElementTypeInt8;
     if ([name isEqualToString:@"int32"]) return ANEElementTypeInt32;
     if ([name isEqualToString:@"uint64"]) return ANEElementTypeUInt64;
+    if ([name isEqualToString:@"uint1"]) return ANEElementTypeUint1;
+    if ([name isEqualToString:@"uint2"]) return ANEElementTypeUint2;
+    if ([name isEqualToString:@"uint3"]) return ANEElementTypeUint3;
+    if ([name isEqualToString:@"uint4"]) return ANEElementTypeUint4;
+    if ([name isEqualToString:@"uint6"]) return ANEElementTypeUint6;
+    if ([name isEqualToString:@"uint8"]) return ANEElementTypeUint8;
+    if ([name isEqualToString:@"int4"]) return ANEElementTypeInt4;
+    if ([name isEqualToString:@"fp8e4m3fn"] ||
+        [name isEqualToString:@"fp8e4m3"]) return ANEElementTypeFp8E4M3;
+    if ([name isEqualToString:@"fp8e5m2"]) return ANEElementTypeFp8E5M2;
     if ([name isEqualToString:@"bool"]) return ANEElementTypeBool;
     if ([name isEqualToString:@"string"]) return ANEElementTypeString;
     return ANEElementTypeInvalid;
