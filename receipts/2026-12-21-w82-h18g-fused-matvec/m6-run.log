@@ -1,0 +1,16 @@
+ios: [(5, 0, 131072), (4, 1, 65536)]
+in_sid=5 in_size=20000 out_sid=4 out_size=10000 row_in=4000 row_out=2000
+layout: {'bufs': '0x30000000', 'text': '0x30030000', 'text_const': '0x280', 'kern': '0x30038000', 'kern_slot': '0x1'}
+retain h=7d000000000
+  batch arm: picks=[3802, 2778, 1754, 730, 1754, 3290, 2266, 3290] accepted=0 bonus=3802
+  batch arm: picks=[3802, 2778, 1754, 730, 1754, 3290, 2266, 3290] accepted=0 bonus=3802
+  batch arm: picks=[3802, 2778, 1754, 730, 1754, 3290, 2266, 3290] accepted=0 bonus=3802
+  batch arm: picks=[3802, 2778, 1754, 730, 1754, 3290, 2266, 3290] accepted=0 bonus=3802
+  batch arm: picks=[3802, 2778, 1754, 730, 1754, 3290, 2266, 3290] accepted=0 bonus=3802
+  batch arm: picks=[3802, 2778, 1754, 730, 1754, 3290, 2266, 3290] accepted=0 bonus=3802
+K=8  SERIAL 8 calls: 6147.1 us (768.4 us/token)
+K=8  BATCH  1 call : 363.4 us (45.4 us/token, 16.91x)
+---
+handles mine=7d100000000 ref=7d200000001
+output bytes mine=65536 ref=65536 diffs=0
+mine 335.8 us  ref 338.1 us  (median-ish means)

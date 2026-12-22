@@ -370,6 +370,36 @@ static std::vector<std::uint8_t> renumberSurfaceSlots(
     return stream;
 }
 
+/// The H18G silicon needs the H18 stream's PE-write records moved one
+/// register word: 0x8002 writes to 0x4904/0x4910 become 0x4908/0x4914 (the
+/// M6 exec queue hangs on the H18 addresses) and, in a multi-task stream
+/// (word 11 above one), the 0x80049240 store becomes 0x80049241 — without it
+/// the call returns success but the engine writes nothing. The identical
+/// 0x80049240 word inside a single-task stream is a different record that
+/// runs as-is, so the store retarget is multi-task only. Mirror of the
+/// `hwx2anep --h18g` pass (receipts: m6 boot 16ce3766, l00-gate0-h18g-fixed3).
+static void retargetH18GStream(std::vector<std::uint8_t> &stream) {
+    std::uint32_t taskWord = 0;
+    if (stream.size() >= 48)
+        std::memcpy(&taskWord, stream.data() + 44, 4);
+    const BOOL multitask = taskWord > 1;
+    for (std::size_t at = 0; at + 4 <= stream.size(); at += 4) {
+        std::uint32_t word;
+        std::memcpy(&word, stream.data() + at, 4);
+        if (multitask && word == 0x80049240) {
+            word = 0x80049241;
+            std::memcpy(stream.data() + at, &word, 4);
+            continue;
+        }
+        if ((word & 0xffff0000) != 0x80020000) continue;
+        const std::uint32_t reg = (word & 0xffff) * 4;
+        if (reg == 0x4904 || reg == 0x4910) {
+            ++word;
+            std::memcpy(stream.data() + at, &word, 4);
+        }
+    }
+}
+
 /// `surfaceNames` holds the MIL names of the inputs then the output. Apple's
 /// h17 objects lay their surfaces out in ascending name order (six naming
 /// probes, receipts/2026-10-03-h17-target) and number the task stream's
@@ -1363,7 +1393,11 @@ static BOOL compileH18GLut(ANEGraphFunction *function, ANEGraphOperation *op,
 /// pack under MIL_HWXC_H18G_EXPERIMENTAL_MATVEC — and one oracle
 /// 256-elementwise-add pack per tile for adds and linear biases; the driver
 /// runs the programs independently and their N-wide outputs concatenate into
-/// the full result.
+/// the full result. A row block matching a decoded oracle template (rows 2,
+/// 8 or 64 at a grid width) instead emits one fused multi-row program per
+/// column tile — the l00-gate0-h18g-fixed3 pack family measured 13.86x over
+/// the per-row ladder on the M6; unproven grid cells need
+/// MIL_HWXC_H18G_FUSED_MATVEC=1.
 static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *operations,
                         ANEGraphFunction *function, NSData *input, NSURL *modelRoot,
                         NSURL *directory, ANEDiagnosticEngine *diagnostics,
@@ -1411,18 +1445,12 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
     NSUInteger ndim;
     if (kdim == width) {
         ndim = width;
-    } else if (kdim == 1024) {
-        const char *experimental = std::getenv("MIL_HWXC_H18G_EXPERIMENTAL_MATVEC");
-        if (!experimental || std::strcmp(experimental, "1") != 0)
-            return reject(diagnostics,
-                @"H18G matvec with reduction 1024 emits an oracle-interpolated pack "
-                @"(set MIL_HWXC_H18G_EXPERIMENTAL_MATVEC=1 to emit it for device bring-up)",
-                op, @"h18g.unsupported-program");
-        // Pick the widest N that tiles the output columns (fewest programs);
-        // the oracle grid covers 64/256/512/1024 at K=1024 and the encoder's
-        // mask rules interpolate between them. MIL_HWXC_H18G_MATVEC_N pins a
-        // width for bench sweeps.
-        ndim = 64;
+    } else if (kdim == 1024 || kdim == 512) {
+        // Pick the widest template N that tiles the output columns (fewest
+        // programs); K=1024 falls back to the oracle-synthesized n=64 pack,
+        // K=512 lowers only as a fused multi-row pack. MIL_HWXC_H18G_MATVEC_N
+        // pins a width for bench sweeps.
+        ndim = 0;
         const char *forced = std::getenv("MIL_HWXC_H18G_MATVEC_N");
         if (forced) {
             ndim = (NSUInteger)strtoul(forced, nullptr, 10);
@@ -1435,8 +1463,14 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
             for (NSUInteger candidate : candidates)
                 if (columns % candidate == 0) { ndim = candidate; break; }
         }
+        if (!ndim && kdim == 1024) ndim = 64;
+        if (!ndim)
+            return reject(diagnostics,
+                @"H18G reduction 512 lowers only as the fused multi-row pack "
+                 "whose column width tiles the output by 256, 512 or 1024",
+                op, @"h18g.unsupported-program");
     } else {
-        return reject(diagnostics, @"H18G requires an fp16 x whose last dimension is 256 or 1024",
+        return reject(diagnostics, @"H18G requires an fp16 x whose last dimension is 256, 512 or 1024",
                       op, @"h18g.unsupported-program");
     }
     NSUInteger rows = 1;
@@ -1460,6 +1494,33 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
     if (rows * tiles * (bias ? 2 : 1) > maxPrograms)
         return reject(diagnostics, @"H18G emits at most 1024 slot-addressed programs per package",
                       op, @"h18g.unsupported-program");
+    // A whole row block on a decoded oracle template geometry fuses into one
+    // program per column tile: the multi-task stream covers every row in a
+    // single call — the l00-gate0-h18g-fixed3 family measured 13.86x over the
+    // 64-program per-row ladder on the M6. {64,1024,512} is the device-proven
+    // cell; the rest of the grid needs MIL_HWXC_H18G_FUSED_MATVEC=1 for
+    // device bring-up.
+    const BOOL fusedCell = (rows == 2 || rows == 8 || rows == 64) &&
+        (ndim == 256 || ndim == 512 || ndim == 1024);
+    const char *fusedEnv = std::getenv("MIL_HWXC_H18G_FUSED_MATVEC");
+    const BOOL fused = fusedCell && !bias &&
+        ((rows == 64 && kdim == 1024 && ndim == 512) ||
+         (fusedEnv && !std::strcmp(fusedEnv, "1")));
+    if (!fused) {
+        if (kdim == 512)
+            return reject(diagnostics,
+                @"H18G reduction 512 lowers only as the fused multi-row pack "
+                 "(rows 2, 8 or 64; set MIL_HWXC_H18G_FUSED_MATVEC=1 for the "
+                 "unproven grid cells)", op, @"h18g.unsupported-program");
+        if (kdim == 1024) {
+            const char *experimental = std::getenv("MIL_HWXC_H18G_EXPERIMENTAL_MATVEC");
+            if (!experimental || std::strcmp(experimental, "1") != 0)
+                return reject(diagnostics,
+                    @"H18G matvec with reduction 1024 emits an oracle-interpolated pack "
+                    @"(set MIL_HWXC_H18G_EXPERIMENTAL_MATVEC=1 to emit it for device bring-up)",
+                    op, @"h18g.unsupported-program");
+        }
+    }
     // Multi-slot residency: program p binds slot (p % slotCount) at
     // bufs + slot * slotStride — relocatable per-slot IOVAs so packs
     // co-reside on both engines instead of overlapping one fixed layout.
@@ -1502,6 +1563,96 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
     }
     const uint16_t *source = static_cast<const uint16_t *>(data.bytes);
     const uint16_t *xBits = static_cast<const uint16_t *>(input.bytes);
+    if (fused) {
+        // One fused program per column tile: the oracle template stream for
+        // {rows, kdim, ndim} stamped and retargeted into the H18G pack that
+        // covers every row in a single engine call.
+        NSMutableArray<NSData *> *payloads = [NSMutableArray arrayWithCapacity:tiles];
+        NSMutableArray<NSDictionary *> *programs = [NSMutableArray arrayWithCapacity:tiles];
+        const NSUInteger textOff = fusedTextOff(rows, kdim, ndim);
+        const NSUInteger kernSpan = fusedKernSpan(kdim * ndim * 2);
+        std::size_t streamBytes = 0;
+        NSUInteger kernOff = 0, stride = 0;
+        std::vector<uint16_t> tileSlab;
+        for (NSUInteger tile = 0; tile < tiles; ++tile) {
+            // encodeMatvecParity takes the [ndim, K] tile slice in the
+            // column-major layout (column * reduction + k): contiguous for
+            // the [columns,K] transpose_y weight, strided from [K,columns].
+            const std::uint16_t *tileWeights;
+            if (transposeY) {
+                tileWeights = source + tile * ndim * kdim;
+            } else {
+                tileSlab.resize(ndim * kdim);
+                for (std::size_t n = 0; n < ndim; ++n)
+                    for (std::size_t k = 0; k < kdim; ++k)
+                        tileSlab[n * kdim + k] =
+                            source[k * columns + tile * ndim + n];
+                tileWeights = tileSlab.data();
+            }
+            auto program = ane::h14::encodeMatvecParity(
+                ane::h14::Generation::H18,
+                {static_cast<std::uint32_t>(rows),
+                 static_cast<std::uint32_t>(kdim),
+                 static_cast<std::uint32_t>(ndim)},
+                reinterpret_cast<const std::uint8_t *>(tileWeights),
+                ndim * kdim * 2);
+            std::vector<std::uint8_t> stream = program.taskStream;
+            stream[0] |= 1;
+            // The oracle's decoded emit loads input on slot 7 and stores on
+            // slot 6; renumber into the input-6/output-7 convention the
+            // fused pack's section 4 binds.
+            stream = renumberSurfaceSlots(std::move(stream), {7, 6});
+            retargetH18GStream(stream);
+            streamBytes = stream.size();
+            kernOff = textOff + fusedTextSpan(streamBytes);
+            stride = kernOff + kernSpan;
+            const std::size_t packBytes = fusedMatvecPackBytes(
+                rows, kdim, stream.size(), program.kernelTable.size());
+            NSMutableData *pack = [NSMutableData dataWithLength:packBytes];
+            encodeFusedMatvec(static_cast<std::uint8_t *>(pack.mutableBytes),
+                              static_cast<const std::uint8_t *>(input.bytes),
+                              stream, program.constants, program.kernelTable,
+                              program.taskCount, rows, kdim, ndim);
+            [payloads addObject:pack];
+            const NSUInteger slot = programs.count % slotCount;
+            const NSUInteger base = slotBase((std::uint32_t)slot,
+                                             (std::uint32_t)stride);
+            [programs addObject:@{
+                @"file": [NSString stringWithFormat:@"program-%lu.anep",
+                          (unsigned long)(programs.count)],
+                @"kind": @"matvec",
+                @"fusedRows": @(rows), @"columnTile": @(tile),
+                @"inputByteOffset": @(0),
+                @"outputColumns": @[@(tile * ndim), @((tile + 1) * ndim)],
+                @"bytes": @(packBytes),
+                @"taskDescriptors": @(program.taskCount),
+                @"slot": @(slot),
+                @"runProg": @{@"bufs": @(base), @"text": @(base + textOff),
+                              @"text_const": @(fusedTextConst(stream.size())),
+                              @"kern": @(base + kernOff),
+                              @"kern_slot": @(kernSlot)},
+            }];
+        }
+        NSDictionary *manifest = @{
+            @"schema": @"mil-hwxc.h18g-anep-package.v1", @"target": @"H18G",
+            @"soc": @"T8152", @"artifactFormat": @"anep", @"programs": programs,
+            @"rows": @(rows), @"columnTiles": @(tiles), @"columns": @(columns),
+            @"fusedRows": @(rows),
+            @"packGeometry": @{@"reduction": @(kdim), @"width": @(ndim)},
+            @"runProg": @{@"bufs": @(bufs), @"text": @(bufs + textOff),
+                          @"text_const": @(fusedTextConst(streamBytes)),
+                          @"kern": @(bufs + kernOff),
+                          @"kern_slot": @(kernSlot)},
+            @"iovaLayout": @{@"slotCount": @(slotCount),
+                             @"slotStride": @(stride),
+                             @"bufsSpan": @(textOff),
+                             @"textSpan": @(fusedTextSpan(streamBytes)),
+                             @"kernOff": @(kernOff),
+                             @"kernSpan": @(kernSpan)},
+        };
+        return writePackage(directory, @"H18G", manifest, payloads, programs,
+                            error);
+    }
     NSMutableArray<NSData *> *payloads = [NSMutableArray arrayWithCapacity:rows * tiles * 2];
     NSMutableArray<NSDictionary *> *programs = [NSMutableArray arrayWithCapacity:rows * tiles * 2];
     const NSUInteger slabBytes = matvecPackBytes(kdim, ndim);
