@@ -37,7 +37,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)noteTasks:(NSUInteger)count forOperation:(ANEGraphOperation *)operation;
 
 /// NO after a diagnostic when an operation's own value reached no task.
-/// Warns when the program's value reached none.
+/// Warns when the program has a value and no task took that or any other. When
+/// every operation overrides the program's value, there is no warning.
 - (BOOL)verifyWithDiagnostics:(ANEDiagnosticEngine *)diagnostics;
 
 @end
