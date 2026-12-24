@@ -213,5 +213,132 @@ class OracleCorpus(unittest.TestCase):
         self.assertEqual(bits.main(["report", "--check"]), 0)
 
 
+def ne_block(base, *words):
+    """An NE block as the oracle JSON spells it; None leaves a word out."""
+    return {f"0x{base:05x}": {"name": "ne", "words": {f"0x{base + 4 * slot:05x}": f"0x{word:08x}"
+                                                       for slot, word in enumerate(words) if word is not None}}}
+
+
+class OracleDiff(unittest.TestCase):
+    """What the watched MacCfg bits go with, and the cases with an 8-bit tensor."""
+
+    def test_ne_rows_name_the_words_and_leave_out_the_ones_not_listed(self):
+        doc = {"case": "c", "task_descriptors": [
+            {"blocks": ne_block(0x0C800, 0x82, 0x00101C00, 0, 0, 0x3C00)},
+            {"blocks": {"0x00500": {"name": "l2", "words": {"0x00504": "0x1"}}}},
+            {"blocks": ne_block(0x00D00, None, 0x00101C00, None, 0x11)},
+        ]}
+        self.assertEqual(bits.ne_rows(doc), [
+            (0, {"KernelCfg": 0x82, "MacCfg": 0x00101C00, "MatrixVectorBias": 0, "AccBias": 0, "PostScale": 0x3C00}),
+            (2, {"MacCfg": 0x00101C00, "AccBias": 0x11}),
+        ])
+        self.assertEqual(bits.ne_rows({"case": "failed", "task_descriptors": None}), [])
+
+    def test_a_planted_bit_is_the_only_split_found(self):
+        rng = random.Random(334)
+        for trial in range(200):
+            name = rng.choice([name for name in bits.NE_WORDS if name != "MacCfg"])
+            bit, lsb, width = rng.randrange(32), rng.randrange(0, 29), rng.randrange(1, 4)
+            clear, is_set = rng.sample(range(1 << width), 2)
+            rows = []
+            for flag in [0, 1] + [rng.randrange(2) for _ in range(40)]:
+                row = {other: rng.getrandbits(32) for other in bits.NE_WORDS}
+                row[name] = row[name] & ~(1 << bit) | flag << bit
+                row["MacCfg"] = row["MacCfg"] & ~(((1 << width) - 1) << lsb) | (is_set if flag else clear) << lsb
+                rows.append(row)
+            # 42 rows of random bits: another bit agreeing with the planted one in all of them is a 2**-41 event
+            self.assertEqual(bits.single_bit_splits(rows, lsb, width), [(name, bit, clear, is_set)], trial)
+
+    def test_what_does_not_count_as_a_split(self):
+        def row(kernel, mac, **rest):
+            return {"KernelCfg": kernel, "MacCfg": mac, **rest}
+
+        two = [row(0x80, 0x00100000), row(0x82, 0x00101C00), row(0x182, 0x00101C0C)]
+        self.assertEqual(bits.single_bit_splits(two, 10, 4), [("KernelCfg", 1, 0, 7)])
+        # the bits read one value everywhere
+        self.assertEqual(bits.single_bit_splits([row(0x80, 0x1C00), row(0x82, 0x1C00)], 10, 4), [])
+        # a third value on the side where the bit is set
+        self.assertEqual(bits.single_bit_splits(two + [row(0x82, 0x00103C00)], 10, 4), [])
+        # the same value on both sides of the bit
+        self.assertEqual(bits.single_bit_splits(two + [row(0x80, 0x00101C00)], 10, 4), [])
+        # a descriptor that does not list the word: the bit is unknown there
+        self.assertEqual(bits.single_bit_splits(two + [{"MacCfg": 0x00101C00}], 10, 4), [])
+        # a descriptor that does not list MacCfg is left out
+        self.assertEqual(bits.single_bit_splits(two + [{"KernelCfg": 0x80}], 10, 4), [("KernelCfg", 1, 0, 7)])
+        # the bit is set, or clear, in every descriptor
+        self.assertEqual(bits.single_bit_splits([row(0x82, 0x0000), row(0x82, 0x1C00)], 10, 4), [])
+        self.assertEqual(bits.single_bit_splits([], 10, 4), [])
+
+    def test_scales_are_read_from_the_mil_and_encoded_both_ways(self):
+        mil = ('fp16 dqs = const()[name = string("dqs"), val = fp16(0x1p-3)];\n'
+               'fp16 other = const()[name = string("other"), val = fp16(0x1p+4)];\n'
+               'fp16 dec = const()[name = string("dec"), val = fp16(0.5)];\n'
+               "y = dequantize(input = x, scale = dqs); z = quantize(input = y, scale = dec, zero = other);")
+        self.assertEqual(bits.scale_values(mil), [0.125, 0.5])
+        self.assertEqual(bits.scale_values("y = add(x = x, y = z)"), [])
+        self.assertEqual(bits.float_encodings(0.125), {0x3000: "fp16", 0x3E000000: "fp32"})
+        self.assertEqual(bits.float_encodings(8.0), {0x4800: "fp16", 0x41000000: "fp32"})
+        self.assertEqual(bits.float_encodings(1e30), {0x7149F2CA: "fp32"})  # too large for fp16
+
+    def test_eight_bit_rows_list_the_blocks_and_the_words_that_carry_the_scale(self):
+        mil = ('func main<ios18>(tensor<int8, [1, 4, 1, 1]> x) {\n'
+               'fp16 s = const()[name = string("s"), val = fp16(0x1p-3)];\n'
+               "tensor<fp16, [1, 4, 1, 1]> y = dequantize(input = x, scale = s); }")
+        tasks = [
+            {"blocks": {"0x04500": {"name": "pe", "words": {"0x04508": "0x3e000000", "0x0450c": "0x00003000"}},
+                        "0x04d00": {"name": "tile_dma_src", "words": {"0x04d00": "0x41000000", "0x04d04": "0x13000"}}}},
+            {"blocks": ne_block(0x04900, 0x10082, 0x00103C0C)},
+        ]
+        self.assertEqual(bits.eight_bit_rows({"case": "c", "mil": mil, "task_descriptors": tasks}), [
+            (0, ["pe", "tile_dma_src"], None, ["`0x04508` = `0x3e000000` (fp32 0.125, the scale)",
+                                               "`0x0450c` = `0x00003000` (fp16 0.125, the scale)",
+                                               "`0x04d00` = `0x41000000` (fp32 8, 1 / scale)"]),
+            (1, ["ne"], 0x00103C0C, []),
+        ])
+        for other in ("func main<ios18>(tensor<fp16, [1, 4, 1, 1]> x) {}", "tensor<int32, [4]> shape", "", None):
+            self.assertEqual(bits.eight_bit_rows({"case": "c", "mil": other, "task_descriptors": tasks}), [], other)
+        uint8 = bits.eight_bit_rows({"case": "c", "mil": "tensor<uint8, [1]> x", "task_descriptors": tasks[:1]})
+        self.assertEqual(uint8, [(0, ["pe", "tile_dma_src"], None, [])])  # no scale argument: nothing to look for
+
+    def test_the_report_on_a_two_case_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            oracles = Path(directory)
+            for target in bits.TARGETS:
+                (oracles / target).mkdir()
+            (oracles / "h13" / "a.json").write_text(json.dumps({"case": "a", "mil": "tensor<fp16, [1]> x", "task_descriptors": [
+                {"blocks": ne_block(0x0C800, 0x80, 0x00100000, 0, 0, 0)},
+                {"blocks": ne_block(0x0C800, 0x82, 0x00101C00, 0, 0, 0x3C00)}]}))
+            text = bits.report(oracles)
+            self.assertIn("| h13 | 0: 1, 7: 1 | KernelCfg bit 1 (clear: 0, set: 7); PostScale bit 10 (clear: 0, set: 7); ", text)
+            self.assertIn("| h14 |  | one value, nothing to split |", text)
+            self.assertIn("## Cases with an 8-bit tensor\n\nNone.\n", text)
+            (oracles / "h16" / "q.json").write_text(json.dumps({
+                "case": "q", "mil": 'tensor<int8, [1]> x; fp16 s = const()[val = fp16(0x1p-3)]; quantize(scale = s)',
+                "task_descriptors": [{"blocks": {"0x04500": {"name": "pe", "words": {"0x04508": "0x41000000"}}}}]}))
+            self.assertIn("| h16 | q | 0 | pe | not written | `0x04508` = `0x41000000` (fp32 8, 1 / scale) |", bits.report(oracles))
+
+    def test_what_the_checked_in_report_says_of_the_watched_bits(self):
+        """The findings, pinned. `test_the_checked_in_report_is_current` ties the file to the corpus, so a
+        corpus change that moves any of these fails here by name."""
+        self.assertEqual(bits.WATCHED, (10, 4))
+        text = bits.REPORT.read_text()
+        section = text.split("## What bits 10 to 13 go with")[1].split("## ")[0]
+        rows = dict(line.strip("| ").split(" | ", 1) for line in section.splitlines() if line.startswith("| h1"))
+        self.assertEqual(set(rows), set(bits.TARGETS))
+        self.assertEqual(rows["h13"], "7: 6228, 0: 1507 | KernelCfg bit 1 (clear: 0, set: 7); "
+                                      "PostScale bit 12 (clear: 0, set: 7); PostScale bit 13 (clear: 0, set: 7)")
+        for target, value in (("h14", 7), ("h15", 7), ("h16", 15), ("h17", 15), ("h18", 15)):
+            self.assertRegex(rows[target], rf"^{value}: \d+ \| one value, nothing to split$", target)
+        eight = [line for line in text.split("## Cases with an 8-bit tensor")[1].split("## ")[0].splitlines()
+                 if line.startswith("| h1")]
+        self.assertEqual(len(eight), 2)
+        for line, case, word in zip(eight, ("boundary_dequantize_int8_to_fp16", "boundary_quantize_fp16_to_int8"),
+                                    ("`0x04508` = `0x3e000000` (fp32 0.125, the scale)",
+                                     "`0x04508` = `0x41000000` (fp32 8, 1 / scale)")):
+            self.assertTrue(line.startswith(f"| h16 | {case} | 0 | "), line)
+            self.assertNotIn(", ne,", line)
+            self.assertTrue(line.endswith(f"| not written | {word} |"), line)
+
+
 if __name__ == "__main__":
     unittest.main()

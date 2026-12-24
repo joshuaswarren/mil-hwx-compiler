@@ -95,6 +95,33 @@ not by this corpus: a bit that never differs here cannot be told from a constant
 | `0x00123c08` | 4 | unary_rsqrt_c512#t0 |
 | `0x00113c0c` | 3 | relu_names_y_x#t0 |
 
+## What bits 10 to 13 go with
+
+The value of MacCfg bits 10 to 13 in each target, and every bit of the other NE words
+(KernelCfg, MatrixVectorBias, AccBias, PostScale) that sorts the task descriptors the same way:
+all descriptors with that bit clear read one value, all with it set read another. A bit listed
+here goes with the value in this corpus. Nothing here says one causes the other.
+
+| Target | Value: task descriptors | Bits that split the descriptors by that value |
+|---|---|---|
+| h13 | 7: 6228, 0: 1507 | KernelCfg bit 1 (clear: 0, set: 7); PostScale bit 12 (clear: 0, set: 7); PostScale bit 13 (clear: 0, set: 7) |
+| h14 | 7: 3616 | one value, nothing to split |
+| h15 | 7: 147 | one value, nothing to split |
+| h16 | 15: 149 | one value, nothing to split |
+| h17 | 15: 409 | one value, nothing to split |
+| h18 | 15: 398 | one value, nothing to split |
+
+## Cases with an 8-bit tensor
+
+Every case whose MIL declares an `int8` or `uint8` tensor, one row per task descriptor. The last
+column lists the words that are the fp16 or fp32 encoding of a `scale` argument of the MIL, or of
+its reciprocal.
+
+| Target | Case | Task descriptor | Blocks written | MacCfg | Words equal to the scale or 1 / scale |
+|---|---|---|---|---|---|
+| h16 | boundary_dequantize_int8_to_fp16 | 0 | common, l2, pe, tile_dma_src, tile_dma_dst, kernel_dma_src, cache_dma | not written | `0x04508` = `0x3e000000` (fp32 0.125, the scale) |
+| h16 | boundary_quantize_fp16_to_int8 | 0 | common, l2, pe, tile_dma_src, tile_dma_dst, kernel_dma_src, cache_dma | not written | `0x04508` = `0x41000000` (fp32 8, 1 / scale) |
+
 ## Pinned fields
 
 None yet.
