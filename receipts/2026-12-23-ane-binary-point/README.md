@@ -77,29 +77,29 @@ of 256 sums of normal random products, against fp64:
 |---|---|---|---|---|---|---|---|---|---|
 | Error | 0.529 | 2.87e-2 | 1.18e-3 | 2.22e-4 | 2.12e-4 | 2.12e-4 | 2.12e-4 | 158 overflow | 2.12e-4 |
 
-**How a small product is rounded is not known.** I compared the 256 sums of random products with a
-model that rounds each exact product once to a step of 2^-B and then adds. I tried seven rules:
-down, toward zero, and to nearest with five ways to break ties.
+**Every output follows one rule, bit for bit.** With exponents of the two factors x and w:
 
-| B | Error on the M1, in steps (standard deviation) | Model, to nearest | Sums equal to the model, best rule |
-|---|---|---|---|
-| 4 | 8.3 | 4.0 | 12 of 256 |
-| 8 | 7.2 | 4.6 | 11 of 256 |
-| 16 | | | 242 of 256 |
-| 24 | | | 256 of 256 |
+1. A product counts as 0 when the exponents of x and w add up to less than -B. A subnormal factor
+   counts as exponent -14.
+2. Any other product is rounded to the nearest step of 2^-B, ties away from zero, and added exactly.
+3. The sum is rounded to the nearest fp16 number, ties away from zero.
 
-The M1 loses more than one rounding to nearest. At B = 8 I also tried splitting a factor in two,
-rounding the product to 4 to 20 bits first, and adding groups of 2 to 64 products first. None gave
-the measured bits.
-Products of exactly half a step added nothing (2^-20 at B = 19). Every sum is inside the range that
-rounding each product up or down allows.
+The rule came from looking at the outputs of these 55 programs, so they do not test it. Six new
+programs do: new inputs, B = 6 to 22, and the prediction written down before the run. 1536 of 1536
+outputs were equal to it. Rounding to nearest without step 1 gives 24 of 256 at B = 6.
+
+The same rule gives all outputs of an M2 Max that were saved in September 2026: 1,152,000 of
+synthetic probes and 1,152,000 of three layers of a real speech model, at B = 16. The numbers are in
+omarchy-ane, `receipts/2026-12-24-ane-accumulator-rule`, and the rule is `output` in its
+`tools/ane_accumulator.py`.
 
 So a larger B helps where products are small, such as scaled activations, and only if no sum can
 reach 2^(31-B).
 
 ## Limits
 
-One M1 and one matmul form. Nothing here shows how an M2 or later chip executes the field, or
+One M1 and one matmul form. The M2 Max outputs are all at the default. Nothing here shows how an M2 or later
+chip executes another value of the field, or
 whether B changes speed or energy. H13 splits a reduction over 512 into parts and adds them as fp16:
 B does not affect those additions.
 

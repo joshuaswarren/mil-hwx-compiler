@@ -41,9 +41,11 @@ One measured case makes the constant section itself value-dependent: a stride-2 
 
 The Neural Engine adds the products of a convolution or matmul in a 32-bit fixed-point accumulator. The number of bits after the point, B, is the field `B - 20`, in two's complement from bit 8, of the NE `MacCfg` word: bits 12:8 on H13, H14 and H15, and bits 13:8 on H16, H17 and H18. Apple's compiler writes 16, or the value of the private program attribute `ANEBinaryPoint` (4 to 31), into every task with an fp16 kernel format. **Evidence: high for the position**, from 1224 decoded task words of six targets.
 
-On an M1, products far below 2^-B add nothing, partial sums stay in [-2^(31-B), 2^(31-B)), and one that leaves that range becomes an infinity that later terms do not bring back. When products overflow in both directions, the output is 0, with no sign that it is wrong. Two matmuls of one package can have different values. **Evidence: high for one M1 (T8103) and one matmul form.** An M4 showed the same precision and overflow limits in [ane-native #26](https://github.com/paoloanzn/ane-native/pull/26). See [the receipt](../../receipts/2026-12-23-ane-binary-point/README.md).
+A product counts as 0 when the exponents of its two factors add up to less than -B, with -14 for a subnormal factor. Any other product is rounded to the nearest multiple of 2^-B, ties away from zero, and added exactly. The sum is rounded to fp16, also with ties away from zero. This rule gave every output bit for bit: on an M1 at 16 settings and in a test whose prediction was written down first, and on an M2 Max at B = 16. See the [receipt](../../receipts/2026-12-23-ane-binary-point/README.md).
 
-Large terms that cancel gave the same sum in five orders while it fits, unlike fp16 partial sums. How the hardware rounds one small product is not known: at B = 4 and 8 the error of a sum is 1.6 to 2.1 times what rounding each product to the nearest step would give, and no simple rule gives the measured bits. For 256 products of normal random values, B = 16 gives an error within 5 percent of what rounding to fp16 alone gives.
+On an M1, partial sums stay in [-2^(31-B), 2^(31-B)), and one that leaves that range becomes an infinity that later terms do not bring back. When products overflow in both directions, the output is 0, with no sign that it is wrong. Two matmuls of one package can have different values. **Evidence: high for one M1 (T8103) and one matmul form.** An M4 showed the same precision and overflow limits in [ane-native #26](https://github.com/paoloanzn/ane-native/pull/26). See [the receipt](../../receipts/2026-12-23-ane-binary-point/README.md).
+
+The sum does not depend on the order of its terms while it fits, unlike fp16 partial sums. For 256 products of normal random values, B = 16 gives an error within 5 percent of what rounding to fp16 alone gives.
 
 ## BF16
 
@@ -89,7 +91,7 @@ For each operation, data type, geometry, and generation:
 
 ## Open questions
 
-- **Open question:** What accumulator widths and rounding modes apply to each PE operation, to NE tasks with an int8 kernel, and to the NE of H14 and later? The fp16 NE accumulator of H13 has 32 bits (see above).
+- **Open question:** What accumulator widths and rounding modes apply to each PE operation, to NE tasks with an int8 kernel, and to the NE after H14? The rule for fp16 matmuls above was measured on H13 and, at B = 16, on one H14 chip.
 - **Open question:** Which denormal, NaN, infinity, saturation, and overflow behaviors are hardware, firmware, or compiler choices?
 - **Open question:** What native quantized encodings exist beyond the paths independently reconstructed in current projects?
 - **Open question:** Which accuracy thresholds predict end-to-end model quality rather than only local tensor agreement?
