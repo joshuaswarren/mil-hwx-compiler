@@ -42,6 +42,10 @@ class FieldTables(unittest.TestCase):
         self.assertEqual(values, {"Low": 0x0C, "Mid": 2})
         self.assertEqual(rest, 0x00101C00)
         self.assertEqual(bits.decode(0xDEADBEEF, []), ({}, 0xDEADBEEF))
+        self.assertEqual(bits.decode(0xFFFFFFFF, [Field("Top", 31, 1, "x")]), ({"Top": 1}, 0x7FFFFFFF))
+        for word in (1 << 32, -1):
+            with self.assertRaises(ValueError, msg=word):
+                bits.decode(word, [])
 
     def test_a_table_is_refused_when_fields_overlap_repeat_or_leave_the_word(self):
         for fields in ([Field("A", 0, 4, "x"), Field("B", 3, 2, "x")],
@@ -124,6 +128,8 @@ class SweepFixtures(unittest.TestCase):
         sample = sweep()["samples"][0]
         cases = {
             "schema": sweep(schema=2),
+            "schema must": sweep(schema=True),
+            "schema must be": sweep(schema=1.0),
             "target": sweep(target="h12"),
             "register": sweep(register="KernelCfg"),
             "source": sweep(source={}),
@@ -132,9 +138,13 @@ class SweepFixtures(unittest.TestCase):
             "sample 0: task": sweep(samples=[{**sample, "task": True}]),
             "sample 0: word must": sweep(samples=[{**sample, "word": "768"}]),
             "sample 0: word must be": sweep(samples=[{**sample, "word": "0xzz"}]),
+            "sample 0: word must be a": sweep(samples=[{**sample, "word": "0x1_0"}]),
+            "sample 0: word must be a hex": sweep(samples=[{**sample, "word": "0x+1"}]),
             "sample 0: word is not 32 bits": sweep(samples=[{**sample, "word": "0x100000000"}]),
             "sample 0: expected must": sweep(samples=[{**sample, "expected": {}}]),
             "sample 0: expected F": sweep(samples=[{**sample, "expected": {"F": 1.5}}]),
+            "sample 0: expected F must": sweep(samples=[{**sample, "expected": {"F": 1 << 32}}]),
+            "sample 0: expected F must be": sweep(samples=[{**sample, "expected": {"F": True}}]),
         }
         for message, doc in cases.items():
             with self.assertRaises(ValueError, msg=message) as raised:

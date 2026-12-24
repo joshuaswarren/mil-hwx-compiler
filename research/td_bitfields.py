@@ -24,6 +24,7 @@ from collections import Counter
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 import sys
 from typing import Any, Iterable
 
@@ -76,10 +77,12 @@ def decode(word: int, fields: Iterable[Field]) -> tuple[dict[str, int], int]:
     """The value of each field, and the bits of `word` that no field claims."""
     fields = tuple(fields)
     check_table(fields)
+    if not 0 <= word < 1 << WORD_BITS:
+        raise ValueError(f"0x{word:x} is not a {WORD_BITS}-bit word")
     rest = word
     for field in fields:
         rest &= ~field.mask
-    return {field.name: field.extract(word) for field in fields}, rest & ((1 << WORD_BITS) - 1)
+    return {field.name: field.extract(word) for field in fields}, rest
 
 
 @dataclass(frozen=True)
@@ -166,7 +169,7 @@ def load_sweep(path: Path) -> dict[str, Any]:
         return ValueError(f"{path}: {what}")
 
     doc = json.loads(path.read_text())
-    if not isinstance(doc, dict) or doc.get("schema") != 1:
+    if not isinstance(doc, dict) or type(doc.get("schema")) is not int or doc["schema"] != 1:
         raise bad("schema must be 1")
     if doc.get("target") not in TARGETS:
         raise bad(f"target must be one of {', '.join(TARGETS)}")
@@ -184,20 +187,16 @@ def load_sweep(path: Path) -> dict[str, Any]:
         if type(sample.get("task")) is not int or sample["task"] < 0:
             raise bad(f"{where}: task must be a task-descriptor index")
         word = sample.get("word")
-        if not isinstance(word, str) or not word.startswith("0x"):
+        if not isinstance(word, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", word):
             raise bad(f"{where}: word must be a hex string")
-        try:
-            value = int(word, 16)
-        except ValueError:
-            raise bad(f"{where}: word must be a hex string") from None
-        if not 0 <= value < 1 << WORD_BITS:
+        if int(word, 16) >= 1 << WORD_BITS:
             raise bad(f"{where}: word is not 32 bits")
         expected = sample.get("expected")
         if not isinstance(expected, dict) or not expected:
             raise bad(f"{where}: expected must name at least one field")
         for name, reading in expected.items():
-            if type(reading) is not int or reading < 0:
-                raise bad(f"{where}: expected {name} must be a non-negative integer")
+            if type(reading) is not int or not 0 <= reading < 1 << WORD_BITS:
+                raise bad(f"{where}: expected {name} must be a non-negative integer that fits the word")
     return doc
 
 
@@ -210,8 +209,9 @@ def field_samples(sweep: dict[str, Any]) -> dict[str, list[tuple[int, int]]]:
 
 
 def check_sweep(sweep: dict[str, Any], pinned: dict[str, dict[str, tuple[Field, ...]]] = PINNED) -> list[str]:
-    """What is wrong with a sweep: a sample a pinned field reads differently, or a field no bit
-    range can read. An empty list means the sweep agrees with the table and with itself."""
+    """What is wrong with a sweep that `load_sweep` returned: a sample a pinned field reads
+    differently, or a field no bit range can read. An empty list means the sweep agrees with the
+    table and with itself."""
     problems = []
     fields = {field.name: field for field in pinned[sweep["register"]][sweep["target"]]}
     for name, samples in sorted(field_samples(sweep).items()):

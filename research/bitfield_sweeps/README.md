@@ -34,6 +34,9 @@ One file per target and sweep, named `<target>-<register>-<what varied>.json`:
 | `expected` | field name to the raw value its bits should hold in this word |
 | `knobs` | optional; what the compile varied, kept for the record |
 
+`schema` is the integer 1, `word` is `0x` and hex digits that fit 32 bits, and every reading is a
+non-negative integer that fits 32 bits. Any other key is kept and ignored.
+
 `expected` is the raw reading of the bits, not a derived quantity. If the compiler stores a binary
 point as an offset or a negated shift, write down the stored number.
 
