@@ -248,6 +248,7 @@ test: $(BUILD)/test_diagnostics $(BUILD)/test_benchmark_stats $(BUILD)/test_mil_
 	$(BUILD)/test_runtime_contract
 	bash tests/test_release_hygiene.sh
 	python3 tests/test_td_bitfields.py
+	python3 tests/test_binary_point.py
 
 .PHONY: test-h13
 test-h13: $(BUILD)/test_h13_encoding $(BUILD)/test_h13_anec $(BUILD)/mil-hwxc
