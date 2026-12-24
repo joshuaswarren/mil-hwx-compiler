@@ -9,7 +9,7 @@ not by this corpus: a bit that never differs here cannot be told from a constant
 
 | Target | Address | Task descriptors with an NE block | Distinct words | Bits set in every word | Bits that differ |
 |---|---|---|---|---|---|
-| h13 | `0x0c804` | 7735 | 13 | 20 | 0-4, 10-12, 16-17 |
+| h13 | `0x0c804` | 16058 | 15 | 20 | 0-4, 10-12, 16-17 |
 | h14 | `0x00d04` | 3616 | 12 | 10-12, 20 | 0-4, 16-17 |
 | h15 | `0x04904` | 147 | 6 | 10-12, 20 | 1-3, 16-17 |
 | h16 | `0x04904` | 149 | 6 | 10-13, 20 | 1-3, 16-17 |
@@ -20,19 +20,25 @@ not by this corpus: a bit that never differs here cannot be told from a constant
 
 | Word | Task descriptors | First case |
 |---|---|---|
-| `0x00101c00` | 4864 | encoder_bmm_m375_k1024_n128_ty1_b8_idx#t1 |
-| `0x00100000` | 1507 | binary_add_1x1024x1x1#t0 |
-| `0x00101c0c` | 713 | binary_add_c512_constant_blob#t0 |
+| `0x00101c00` | 13080 | encoder_bmm_m375_k1024_n128_ty1_b8_idx#t1 |
+| `0x00100000` | 1541 | binary_add_1x1024x1x1#t0 |
+| `0x00101c0c` | 734 | binary_add_c512_constant_blob#t0 |
 | `0x00101c10` | 266 | chain_ffn_d1024_s375_matmul_silu#t17 |
-| `0x00121c0c` | 215 | binary_maximum_c512_constant_scalar#t0 |
+| `0x00121c0c` | 255 | binary_maximum_c512_constant_scalar#t0 |
 | `0x00121c00` | 76 | chain_block_d256_s128_proj1#t22 |
 | `0x00101c0b` | 33 | norm_softmax_a1_1x1024x1x1#t0 |
 | `0x00121c08` | 23 | norm_softmax_a1_1x1024x1x1#t3 |
 | `0x00121c10` | 21 | chain_ffn_d1024_s375_matmul_silu#t1 |
 | `0x00121c0a` | 10 | binary_pow_1x1024x1x1#t2 |
+| `0x0012000c` | 6 | boolean/select_ninf_bool_1x8x375x375#t0 |
+| `0x00120000` | 5 | boolean/less_bool_cast_1x375#t2 |
+| `0x00111c0c` | 4 | chain_base_relu_d256_s64#t0 |
 | `0x00111c00` | 3 | chain_ffn_d256_s64_relu#t1 |
-| `0x00111c0c` | 3 | chain_base_relu_d256_s64#t0 |
 | `0x00111c10` | 1 | chain_pair_mm_bias_relu_d256_s64#t1 |
+
+8323 of the task descriptors are in the 88 files of this target's subdirectories.
+
+209 task descriptors are counted twice: 1 program is in the corpus under a second file name with the same `hwx_sha256`.
 
 ## h14
 
@@ -104,7 +110,7 @@ here goes with the value in this corpus. Nothing here says one causes the other.
 
 | Target | Value: task descriptors | Bits that split the descriptors by that value |
 |---|---|---|
-| h13 | 7: 6228, 0: 1507 | KernelCfg bit 1 (clear: 0, set: 7); PostScale bit 12 (clear: 0, set: 7); PostScale bit 13 (clear: 0, set: 7) |
+| h13 | 7: 14506, 0: 1552 | KernelCfg bit 1 (clear: 0, set: 7) |
 | h14 | 7: 3616 | one value, nothing to split |
 | h15 | 7: 147 | one value, nothing to split |
 | h16 | 15: 149 | one value, nothing to split |

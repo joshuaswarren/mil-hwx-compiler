@@ -141,15 +141,20 @@ def register_words(doc: dict[str, Any], register: str) -> list[tuple[int, int, i
 def corpus(target: str, register: str, oracles: Path = ORACLES) -> list[tuple[str, int, int, int | None]]:
     """(case, task index, address, word) for every task descriptor of a target's oracle JSON."""
     rows = []
-    for doc in documents(target, oracles):
-        rows.extend((doc["case"], index, address, word) for index, address, word in register_words(doc, register))
+    for name, doc in documents(target, oracles):
+        rows.extend((name, index, address, word) for index, address, word in register_words(doc, register))
     return rows
 
 
-def documents(target: str, oracles: Path = ORACLES) -> Iterable[dict[str, Any]]:
-    """A target's oracle JSON documents, one at a time, in file-name order."""
-    for path in sorted((oracles / target).glob("*.json")):
-        yield json.loads(path.read_text())
+def documents(target: str, oracles: Path = ORACLES) -> Iterable[tuple[str, dict[str, Any]]]:
+    """(name, document) for every oracle JSON of a target, subdirectories included (H13 keeps its
+    batched, boolean and layout captures in three). The files directly in the target's directory come
+    first, in file-name order, under their case name. A file in a subdirectory is named by its path
+    there without `.json`, because its case name can repeat one from the directory above."""
+    base = oracles / target
+    for path in sorted(base.rglob("*.json"), key=lambda path: (path.parent != base, path)):
+        doc = json.loads(path.read_text())
+        yield (doc["case"] if path.parent == base else path.relative_to(base).with_suffix("").as_posix()), doc
 
 
 def ne_rows(doc: dict[str, Any]) -> list[tuple[int, dict[str, int]]]:
@@ -365,12 +370,23 @@ def report(oracles: Path = ORACLES) -> str:
     eight_bit_cases = 0
     for target in TARGETS:
         rows, ne = [], []
-        for doc in documents(target, oracles):
-            rows.extend((doc["case"], index, address, word) for index, address, word in register_words(doc, "MacCfg"))
+        nested_files = nested_rows = repeated_files = repeated_rows = 0
+        programs: set[str] = set()
+        for name, doc in documents(target, oracles):
+            mac_cfg = register_words(doc, "MacCfg")
+            rows.extend((name, index, address, word) for index, address, word in mac_cfg)
+            if "/" in name:
+                nested_files += 1
+                nested_rows += len(mac_cfg)
+            digest = doc.get("hwx_sha256")
+            if digest and mac_cfg:
+                repeated_files += digest in programs
+                repeated_rows += len(mac_cfg) if digest in programs else 0
+                programs.add(digest)
             ne.extend(words for _, words in ne_rows(doc))
             found = eight_bit_rows(doc)
             eight_bit_cases += bool(found)
-            eight_bit += [f"| {target} | {doc['case']} | {index} | {', '.join(blocks)} | "
+            eight_bit += [f"| {target} | {name} | {index} | {', '.join(blocks)} | "
                           f"{'not written' if word is None else f'`0x{word:08x}`'} | {'; '.join(hits) or 'none'} |"
                           for index, blocks, word, hits in found]
         values = Counter(words["MacCfg"] >> lsb & ((1 << width) - 1) for words in ne if "MacCfg" in words)
@@ -395,6 +411,12 @@ def report(oracles: Path = ORACLES) -> str:
         missing = sum(word is None for _, _, _, word in rows)
         if missing:
             details += ["", f"{missing} task descriptors have an NE block whose JSON does not list the word."]
+        if nested_files:
+            details += ["", f"{nested_rows} of the task descriptors are in the {nested_files} files of this target's subdirectories."]
+        if repeated_files:
+            details += ["", (f"{repeated_rows} task descriptors are counted twice: "
+                             + ("1 program is" if repeated_files == 1 else f"{repeated_files} programs are")
+                             + " in the corpus under a second file name with the same `hwx_sha256`.")]
     if not eight_bit_cases:
         eight_bit = eight_bit[:3] + ["None."]
     lines += details + goes_with + eight_bit + ["", "## Pinned fields", ""]

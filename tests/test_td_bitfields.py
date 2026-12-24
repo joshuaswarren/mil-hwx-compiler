@@ -317,6 +317,45 @@ class OracleDiff(unittest.TestCase):
                 "task_descriptors": [{"blocks": {"0x04500": {"name": "pe", "words": {"0x04508": "0x41000000"}}}}]}))
             self.assertIn("| h16 | q | 0 | pe | not written | `0x04508` = `0x41000000` (fp32 8, 1 / scale) |", bits.report(oracles))
 
+    def test_subdirectories_are_read_after_the_top_level_and_named_by_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            oracles = Path(directory)
+            for target in bits.TARGETS:
+                (oracles / target).mkdir()
+            (oracles / "h13" / "boolean").mkdir()
+
+            def write(path, case, digest, *macs):
+                (oracles / "h13" / path).write_text(json.dumps({"case": case, "hwx_sha256": digest, "task_descriptors": [
+                    {"blocks": ne_block(0x0C800, 0x82 if mac & 0x1C00 else 0x80, mac)} for mac in macs]}))
+
+            write("zz.json", "zz", "aa", 0x00101C00)
+            write("boolean/select.json", "zz", "bb", 0x0012000C, 0x00120000)  # the case name of zz.json again
+            write("boolean/again.json", "again", "aa", 0x00101C00)            # the program of zz.json again
+            write("boolean/failed.json", "failed", None)
+            self.assertEqual([name for name, _ in bits.documents("h13", oracles)],
+                             ["zz", "boolean/again", "boolean/failed", "boolean/select"])
+            self.assertEqual(bits.corpus("h13", "MacCfg", oracles), [
+                ("zz", 0, 0x0C804, 0x00101C00), ("boolean/again", 0, 0x0C804, 0x00101C00),
+                ("boolean/select", 0, 0x0C804, 0x0012000C), ("boolean/select", 1, 0x0C804, 0x00120000)])
+            text = bits.report(oracles)
+            self.assertIn("| h13 | `0x0c804` | 4 | 3 | 20 | 2-3, 10-12, 17 |", text)
+            self.assertIn("| `0x0012000c` | 1 | boolean/select#t0 |", text)
+            self.assertIn("3 of the task descriptors are in the 3 files of this target's subdirectories.", text)
+            self.assertIn("1 task descriptors are counted twice: 1 program is in the corpus under a second file name", text)
+            self.assertIn("| h13 | 0: 2, 7: 2 | KernelCfg bit 1 (clear: 0, set: 7) |", text)
+            write("boolean/third.json", "third", "bb", 0x0012000C, 0x00120000)
+            self.assertIn("3 task descriptors are counted twice: 2 programs are in the corpus", bits.report(oracles))
+            write("n1.json", "n1", None, 0x00101C00)  # two files with no digest are not one program
+            write("n2.json", "n2", None, 0x00101C00)
+            self.assertIn("3 task descriptors are counted twice: 2 programs are in the corpus", bits.report(oracles))
+
+    def test_every_oracle_file_is_read(self):
+        for target in bits.TARGETS:
+            files = list((bits.ORACLES / target).rglob("*.json"))
+            self.assertEqual(sum(1 for _ in bits.documents(target)), len(files), target)
+        nested = [path for path in (bits.ORACLES / "h13").rglob("*.json") if path.parent.name != "h13"]
+        self.assertTrue(nested, "H13 keeps captures in subdirectories; if that changed, drop this line")
+
     def test_what_the_checked_in_report_says_of_the_watched_bits(self):
         """The findings, pinned. `test_the_checked_in_report_is_current` ties the file to the corpus, so a
         corpus change that moves any of these fails here by name."""
@@ -325,8 +364,7 @@ class OracleDiff(unittest.TestCase):
         section = text.split("## What bits 10 to 13 go with")[1].split("## ")[0]
         rows = dict(line.strip("| ").split(" | ", 1) for line in section.splitlines() if line.startswith("| h1"))
         self.assertEqual(set(rows), set(bits.TARGETS))
-        self.assertEqual(rows["h13"], "7: 6228, 0: 1507 | KernelCfg bit 1 (clear: 0, set: 7); "
-                                      "PostScale bit 12 (clear: 0, set: 7); PostScale bit 13 (clear: 0, set: 7)")
+        self.assertRegex(rows["h13"], r"^7: \d+, 0: \d+ \| KernelCfg bit 1 \(clear: 0, set: 7\)$")
         for target, value in (("h14", 7), ("h15", 7), ("h16", 15), ("h17", 15), ("h18", 15)):
             self.assertRegex(rows[target], rf"^{value}: \d+ \| one value, nothing to split$", target)
         eight = [line for line in text.split("## Cases with an 8-bit tensor")[1].split("## ")[0].splitlines()
