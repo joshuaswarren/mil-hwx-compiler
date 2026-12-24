@@ -28,7 +28,7 @@ STRUCTURED_TD_SOURCES := plugins/H16G/Encoding/H16GTDWriter.mm plugins/H16G/Enco
 TASK_ENCODING_SOURCES := plugins/H16G/Encoding/H16GEncodedTask.mm plugins/H16G/Encoding/H16GTaskEncoder.mm plugins/H16G/Encoding/H16GTaskComposer.mm
 CONSTANT_PACKER_SOURCES := plugins/H16G/Encoding/H16GConstantPacker.mm
 OBJECT_WRITER_SOURCES := lib/HWX/HWXObjectWriter.mm
-STAGED_DRIVER_SOURCES := lib/Driver/ANEStagedCompiler.mm plugins/H16G/Encoding/H16GProgramEncoder.mm plugins/H16G/Encoding/H16GProgramAssembler.mm $(TASK_ENCODING_SOURCES)
+STAGED_DRIVER_SOURCES := lib/Driver/ANEStagedCompiler.mm lib/MIL/MILBinaryPoint.mm plugins/H16G/Encoding/H16GProgramEncoder.mm plugins/H16G/Encoding/H16GProgramAssembler.mm $(TASK_ENCODING_SOURCES)
 PASS_SOURCES := lib/Pass/ANEPassManager.mm
 PLUGIN_SOURCES := lib/Plugin/ANEPluginRegistry.mm
 DRIVER_SOURCES := lib/Model/ANEBlobResolver.mm lib/Runtime/ANEExecutableBundle.mm lib/Driver/ANECompiler.mm
@@ -37,8 +37,8 @@ RUNTIME_SOURCES := lib/Runtime/ANEProvisionedRuntime.mm
 RUNTIME_BUNDLE_SOURCES := lib/HWX/ANEHWXArtifact.mm lib/HWX/HWXImage.mm lib/IR/ANEGraphIR.mm lib/Runtime/ANEExecutableBundle.mm $(RUNTIME_SOURCES)
 RUNTIME_INCLUDES := -Ilib/IR -Ilib/HWX -Ilib/Runtime
 BENCHMARK_STATS_SOURCES := lib/Runtime/ANEBenchmarkStats.cpp
-H13_SOURCES := plugins/H13/ANEH13Compiler.mm plugins/H13/H13Program.cpp plugins/H13/H13ANEC.cpp
-H14_SOURCES := plugins/H14/ANEH14Compiler.mm plugins/H14/H14Program.cpp
+H13_SOURCES := plugins/H13/ANEH13Compiler.mm plugins/H13/H13Program.cpp plugins/H13/H13ANEC.cpp lib/HWX/BinaryPoint.cpp
+H14_SOURCES := plugins/H14/ANEH14Compiler.mm plugins/H14/H14Program.cpp lib/HWX/BinaryPoint.cpp
 
 .PHONY: all test clean test-cli test-no-pattern-shortcuts
 
@@ -348,7 +348,15 @@ $(BUILD)/test_h13_anec: plugins/H13/H13ANEC.cpp tests/test_h13_anec.cpp plugins/
 test-hwx-inspection:
 	python3 tests/test_hwx_inspection.py
 
-test: test-h13 test-h13-parity test-h13-reference test-h13-simulation test-h14-parity test-h17-parity test-h18-parity test-h18g-parity test-hwx-inspection
+$(BUILD)/test_binary_point: lib/HWX/BinaryPoint.cpp tests/test_binary_point.cpp lib/HWX/BinaryPoint.h | $(BUILD)
+	$(CXX) -O2 -std=c++17 -Wall -Wextra -Werror -Ilib/HWX $(filter %.cpp,$^) -o $@
+
+.PHONY: test-binary-point
+test-binary-point: $(BUILD)/test_binary_point $(BUILD)/mil-hwxc
+	$(BUILD)/test_binary_point
+	python3 tests/test_binary_point.py
+
+test: test-binary-point test-h13 test-h13-parity test-h13-reference test-h13-simulation test-h14-parity test-h17-parity test-h18-parity test-h18g-parity test-hwx-inspection
 
 .PHONY: test-h13-hardware
 test-h13-hardware: $(BUILD)/mil-hwxc $(BUILD)/h13_exec

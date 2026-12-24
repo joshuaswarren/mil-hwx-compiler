@@ -141,6 +141,14 @@ Pass `--input x.fp16` with 256 little-endian fp16 values. The pack embeds that i
 The default, `per-op`, emits one program per operation.
 `chain` fuses a supported producer into a following `relu`.
 The pair then becomes one program with no intermediate buffer.
+
+`ANEBinaryPoint = int32(B)`, with B from 4 to 31, sets how many bits follow the point in the accumulator that adds the products of a matmul or convolution.
+On the program it applies to every operation, as in Apple's compiler: `program(1.3) [ANEBinaryPoint = int32(20)]`.
+On one operation it wins over the program's value: `matmul(...)[name = string("y"), ANEBinaryPoint = int32(20)]`.
+Apple's compiler ignores it there. This one reports an error if no task can use the value.
+H13, H14, H17 and H18 support it, and operations fused by `--schedule chain` need one common value.
+The default is 16. A larger B keeps smaller products, but a sum of 2^(31-B) or more overflows, and an M1 can then return 0 (`receipts/2026-12-23-ane-binary-point`).
+
 `--model-root` is the directory where `BLOBFILE` constants resolve.
 For the fixtures, that is their `tests/models` directory.
 The output directory must be absent or empty.

@@ -3,9 +3,11 @@
 #import "ANEBlobResolver.h"
 #import "ANEGraphVerifier.h"
 #import "MILLexer.h"
+#import "MILBinaryPoint.h"
 #import "MILGraphImporter.h"
 #import "MILParser.h"
 #import "HWXObjectWriter.h"
+#include "BinaryPoint.h"
 #include "H14Program.h"
 #include "H18GProgram.h"
 
@@ -1590,6 +1592,33 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
     return writePackage(directory, @"H18G", manifest, payloads, programs, error);
 }
 
+static ane::TaskGeneration taskGeneration(const ParityTarget &target) {
+    switch (target.generation) {
+        case ane::h14::Generation::H14: return ane::TaskGeneration::H14;
+        case ane::h14::Generation::H17: return ane::TaskGeneration::H17;
+        case ane::h14::Generation::H18: return ane::TaskGeneration::H18;
+    }
+    __builtin_unreachable();
+}
+
+/// Sets the accumulator binary point of every task in `program` that uses one,
+/// on behalf of `operations`, and returns one entry per task: its value, or
+/// null when it uses none.
+static NSArray *setBinaryPoint(ane::h14::Program &program, const ParityTarget &target,
+                               NSNumber *bits, MILBinaryPoint *request,
+                               NSArray<ANEGraphOperation *> *operations) {
+    NSMutableArray *values = [NSMutableArray array];
+    NSUInteger count = 0;
+    for (const auto &value : ane::setTaskBinaryPoints(taskGeneration(target),
+             program.taskStream, program.taskCount, bits.intValue)) {
+        [values addObject:value ? (id)@(*value) : (id)NSNull.null];
+        count += value.has_value();
+    }
+    for (ANEGraphOperation *operation in operations)
+        [request noteTasks:count forOperation:operation];
+    return values;
+}
+
 @implementation ANEH14Compiler
 + (BOOL)compileMILData:(NSData *)milData
              modelRoot:(NSURL *)modelRoot
@@ -1670,9 +1699,17 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                 target.name],
             lastOperation, chain ? code(target, @"unsupported-chain")
                                  : unsupported);
+    if (h18g && [MILBinaryPoint isRequestedInProgram:syntax])
+        return reject(diagnostics,
+            @"the H18G accumulator binary point field has not been decoded",
+            lastOperation, @"mil.binary-point.unsupported-target");
     if (h18g)
         return compileH18G(lastOperation, sourceOperations, function, input,
                            modelRoot, directory, diagnostics, error);
+    MILBinaryPoint *binaryPoint = [MILBinaryPoint requestFromProgram:syntax
+        function:function diagnostics:diagnostics];
+    if (!binaryPoint) return NO;
+    NSArray *composedPoints = nil;
     NSMutableSet<NSString *> *inputNames = [NSMutableSet set];
     for (ANEGraphValue *input in function.inputs) {
         [inputNames addObject:input.name];
@@ -1815,6 +1852,14 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
     std::vector<ane::h14::Program> chainPrograms;
     NSMutableArray<NSDictionary *> *chainOpRecords = [NSMutableArray array];
 
+    // Every path but per-op emits one program for all operations, so they share
+    // one accumulator binary point.
+    NSNumber *composedBits = nil;
+    if ((chainSchedule || expChain) &&
+        ![binaryPoint getBits:&composedBits forComposedOperations:sourceOperations
+                  diagnostics:diagnostics])
+        return NO;
+
     if (expChain || attention || residual) {
         ane::h14::Program &program = mintedProgram;
         NSData *payload = nil;
@@ -1825,6 +1870,9 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                 : residual ? ane::h14::encodeResidualActivation(residualUnary, residualShape,
                     hwx && [function.inputs[0].name compare:lastOperation.results[0].name] == NSOrderedAscending)
                 : ane::h14::encodeExpScaledChainParity(expChainChannels);
+            if (composedBits)
+                composedPoints = setBinaryPoint(program, target, composedBits,
+                                                binaryPoint, sourceOperations);
             if (!hwx) {
                 std::vector<std::uint8_t> anec = ane::h14::encodeANEC(program);
                 payload = [NSData dataWithBytes:anec.data() length:anec.size()];
@@ -1902,6 +1950,9 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                 firstWeights.length,
                 static_cast<const std::uint8_t *>(secondWeights.bytes),
                 secondWeights.length, lutInputScaleBits);
+            if (composedBits)
+                composedPoints = setBinaryPoint(mintedProgram, target, composedBits,
+                                                binaryPoint, sourceOperations);
             if (hwx) {
                 payload = encodeHWX(mintedProgram, target.architecture, @[],
                                     error);
@@ -1959,6 +2010,9 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                 projShape, chainLnEpsilonBits,
                 static_cast<const std::uint8_t *>(weights.bytes),
                 weights.length);
+            if (composedBits)
+                composedPoints = setBinaryPoint(mintedProgram, target, composedBits,
+                                                binaryPoint, sourceOperations);
             if (hwx) {
                 payload = encodeHWX(mintedProgram, target.architecture, @[],
                                     error);
@@ -2164,7 +2218,12 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                 @"%@ encoder returned unexpected inputs", target.name],
                 operation, unsupported);
         NSData *payload = nil;
+        NSArray *points = nil;
         try {
+            NSNumber *bits = chainSchedule
+                ? nil : [binaryPoint bitsForOperation:operation];
+            if (bits)
+                points = setBinaryPoint(program, target, bits, binaryPoint, @[operation]);
             if (hwx) {
                 if (inputCount == 2 && target.architecture != HWXObjectArchitectureH14 &&
                     operation.operands[@"x"].value == operation.operands[@"y"].value)
@@ -2213,7 +2272,7 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
         tensors[operation.results[0].name] = @{@"shape": operation.results[0].type.shape,
             @"logicalBytes": @(logicalBytes(operation.results[0])), @"role": outputRole};
         NSUInteger programIndex = programRecords.count;
-        NSDictionary *record = @{
+        NSMutableDictionary *record = [@{
             @"file": [NSString stringWithFormat:@"program-%lu.%@",
                 (unsigned long)programIndex, format],
             @"bytes": @(payload.length), @"taskDescriptors": @(program.taskCount),
@@ -2226,7 +2285,8 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
             @"constantOffset": @(program.constantOffsetBytes),
             @"constantBytes": @(program.constants.size()),
             @"firstTaskBytes": @(program.firstTaskBytes),
-        };
+        } mutableCopy];
+        if (points) record[@"taskBinaryPoints"] = points;
         [programRecords addObject:record];
         [payloads addObject:payload];
         [dispatchPlan addObject:@(programIndex)];
@@ -2328,6 +2388,9 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
                     [fusedConsumers addObject:consumer[@"result"]];
                 }
                 combined = ane::h14::composePrograms(chainPrograms);
+                if (composedBits)
+                    composedPoints = setBinaryPoint(combined, target, composedBits,
+                                                    binaryPoint, sourceOperations);
                 if (hwx) {
                     combinedPayload = encodeHWX(combined, target.architecture, @[],
                                                 error);
@@ -2376,6 +2439,12 @@ static BOOL compileH18G(ANEGraphOperation *op, NSArray<ANEGraphOperation *> *ope
             [dispatchPlan removeAllObjects];
             [dispatchPlan addObject:@0];
         }
+    }
+    if (![binaryPoint verifyWithDiagnostics:diagnostics]) return NO;
+    if (composedPoints) {
+        NSMutableDictionary *record = [programRecords[0] mutableCopy];
+        record[@"taskBinaryPoints"] = composedPoints;
+        programRecords[0] = record;
     }
     NSMutableDictionary *manifest = [@{
         @"schema": [NSString stringWithFormat:@"mil-hwxc.%@-anec-package.v1",

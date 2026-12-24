@@ -37,6 +37,14 @@ Accumulation order is a separate source of divergence from tables. Where a reduc
 
 One measured case makes the constant section itself value-dependent: a stride-2 convolution is emitted in a zero-skipping form whose per-row mask bytes record which lane weights are nonzero, so the section's size depends on the weight values — and both signed zeros are skipped, so `fp16(-0.0)` in the weight blob shortens the section by two bytes. Two convolutions of the same geometry can therefore produce objects of different sizes. **Evidence: high for the recovered packing.** See the conv section of [h13-td-fields.md](../../research/h13-td-fields.md) and the conv appendix of [h14-td-fields.md](../../research/h14-td-fields.md).
 
+## The accumulator is fixed point, and its binary point is a task field
+
+The Neural Engine adds the products of a convolution or matmul in a 32-bit fixed-point accumulator. The number of bits after the point, B, is the field `B - 20`, in two's complement from bit 8, of the NE `MacCfg` word: bits 12:8 on H13, H14 and H15, and bits 13:8 on H16, H17 and H18. Apple's compiler writes 16, or the value of the private program attribute `ANEBinaryPoint` (4 to 31), into every task with an fp16 kernel format. **Evidence: high for the position**, from 1224 decoded task words of six targets.
+
+On an M1, a product smaller than half of 2^-B adds nothing, partial sums stay in [-2^(31-B), 2^(31-B)), and one that leaves that range becomes an infinity that later terms do not bring back. When products overflow in both directions, the output is 0, with no sign that it is wrong. Two matmuls of one package can have different values. **Evidence: high for one M1 (T8103) and one matmul form.** An M4 showed the same precision and overflow limits in [ane-native #26](https://github.com/paoloanzn/ane-native/pull/26). See [the receipt](../../receipts/2026-12-23-ane-binary-point/README.md).
+
+The sum does not depend on the order of its terms while it fits, unlike fp16 partial sums. For 256 products of normal random values, B = 16 gives an error within 5 percent of what rounding to fp16 alone gives.
+
 ## BF16
 
 BF16 preserves an FP32-sized exponent field but has fewer significand bits than FP16. That usually trades precision for dynamic range. **Evidence: high.** See Google Cloud's [bfloat16 format description](https://cloud.google.com/tpu/docs/bfloat16).
@@ -81,7 +89,7 @@ For each operation, data type, geometry, and generation:
 
 ## Open questions
 
-- **Open question:** What accumulator widths and rounding modes apply to each PE and NE operation on each generation?
+- **Open question:** What accumulator widths and rounding modes apply to each PE operation, to NE tasks with an int8 kernel, and to the NE of H14 and later? The fp16 NE accumulator of H13 has 32 bits (see above).
 - **Open question:** Which denormal, NaN, infinity, saturation, and overflow behaviors are hardware, firmware, or compiler choices?
 - **Open question:** What native quantized encodings exist beyond the paths independently reconstructed in current projects?
 - **Open question:** Which accuracy thresholds predict end-to-end model quality rather than only local tensor agreement?
