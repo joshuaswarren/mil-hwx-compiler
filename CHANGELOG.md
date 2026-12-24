@@ -6,6 +6,7 @@ One entry per day the compiler changes. Newest first. Releases are tagged on Git
 
 - `ANEBinaryPoint = int32(B)` (4 to 31) sets the binary point of the fp16 accumulator on H13, H14, H17 and H18. On the program it means what it means to Apple's compiler: for every B the task words are Apple's. On one operation it overrides the program's value, which Apple's compiler accepts and ignores. A value that reaches no task is an error, operations fused into one program need one common value, and H16G and H18G refuse the attribute. The manifest lists the value of each task as `taskBinaryPoints`. Without the attribute the output does not change. On a 13-inch M1 two matmuls of one package ran with different values (`receipts/2026-12-23-ane-binary-point`).
 - `research/mint_binary_point_probes.py` and `research/bitfield_sweeps` hold the compiler sweep that gives the field: `B - 20` from bit 8 of `MacCfg`.
+- Test: `tests/test_binary_point_streams.py` reads and sets the binary point in whole task streams of Apple's compiler: every program of the oracle corpus, and every graph of the sweep at every B. A set must give Apple's words in the fp16 tasks and move no other bit, also beside int8 and PE tasks. It runs as `make test-binary-point-streams`, without `mil-hwxc`, and is part of `make test`.
 
 ## 2026-12-05
 
