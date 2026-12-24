@@ -2,6 +2,11 @@
 
 One entry per day the compiler changes. Newest first. Releases are tagged on GitHub.
 
+## 2026-12-23
+
+- `ANEBinaryPoint = int32(B)` (4 to 31) sets the binary point of the fp16 accumulator on H13, H14, H17 and H18. On the program it means what it means to Apple's compiler: for every B the task words are Apple's. On one operation it overrides the program's value, which Apple's compiler accepts and ignores. A value that reaches no task is an error, operations fused into one program need one common value, and H16G and H18G refuse the attribute. The manifest lists the value of each task as `taskBinaryPoints`. Without the attribute the output does not change. On a 13-inch M1 two matmuls of one package ran with different values (`receipts/2026-12-23-ane-binary-point`).
+- `research/mint_binary_point_probes.py` and `research/bitfield_sweeps` hold the compiler sweep that gives the field: `B - 20` from bit 8 of `MacCfg`.
+
 ## 2026-12-05
 
 - Tests: `tests/test_h13_ksplit_window_cli.py` pins the H13 K-split input window end to end. A `[1,2048]` x `[512,2048]` transpose_y matmul emits four source-qualified matvec programs plus the partial-sum add tree; the test decodes every packed weight lane (16 blocks of 512 lanes, 32 fp16 each) and requires program `i`'s lane `j` to hold weight column `512*i + j`, with the manifest input slice reading `elementOffset` `512*i` over 512 elements. A 64-byte early read of the weight constant — the legacy header-relative BLOBFILE payload offset now refused as `ane.model.legacy-relative-blob-offset` — once rotated every lane by -32 columns: program `i` covered `[512*i-32, 512*i+480)`, the first 32 lanes of program 0 held header bytes, and the last 32 reduction columns never multiplied. Decoding such a package fails the test on all 8,192 lanes. Device-verified on the 16-inch M1 Max at this head: packs rebuilt against the real Qwen4 gate, up and down weights pass the per-stage parity check at maxdiff <= 4.9e-4 on all 12 programs (8 K-split and 4 N-split matvecs).

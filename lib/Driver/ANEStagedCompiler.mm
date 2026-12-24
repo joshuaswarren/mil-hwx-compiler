@@ -14,6 +14,7 @@
 #import "H16GProgramAssembler.h"
 #import "H16GTarget.h"
 #import "MILLexer.h"
+#import "MILBinaryPoint.h"
 #import "MILGraphImporter.h"
 #import "MILParser.h"
 
@@ -43,6 +44,13 @@ static ANESourceRange syntheticRange(void) {
         ? [MILGraphImporter importProgram:syntax diagnostics:diagnostics] : nil;
     if (!module || module.functions.count != 1 ||
         ![ANEGraphVerifier verifyModule:module diagnostics:diagnostics]) return nil;
+    if ([MILBinaryPoint isRequestedInProgram:syntax]) {
+        [diagnostics emitSeverity:ANEDiagnosticSeverityError
+            code:@"mil.binary-point.unsupported-target"
+            message:@"H16G lowering does not set ANEBinaryPoint yet"
+            range:syntheticRange()];
+        return nil;
+    }
 
     ANEOperationGraph *graph = [[ANEOperationGraph alloc]
         initWithFunction:module.functions[0] diagnostics:diagnostics];

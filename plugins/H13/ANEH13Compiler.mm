@@ -3,9 +3,11 @@
 #import "ANEBlobResolver.h"
 #import "ANEGraphVerifier.h"
 #import "MILLexer.h"
+#import "MILBinaryPoint.h"
 #import "MILGraphImporter.h"
 #import "MILParser.h"
 #import "HWXObjectWriter.h"
+#include "BinaryPoint.h"
 #include "H13Program.h"
 
 #include <cerrno>
@@ -3106,6 +3108,24 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
     return YES;
 }
 
+/// Sets the accumulator binary point of every task in `program` that uses one,
+/// on behalf of `operations`. Returns one entry per task: its value, or null
+/// when it uses none.
+static NSArray *setBinaryPoint(ane::h13::Program &program, NSNumber *bits,
+                               MILBinaryPoint *request,
+                               NSArray<ANEGraphOperation *> *operations) {
+    NSMutableArray *values = [NSMutableArray array];
+    NSUInteger count = 0;
+    for (const auto &value : ane::setTaskBinaryPoints(ane::TaskGeneration::H13,
+             program.task, program.taskCount, bits.intValue, program.firstTaskBytes)) {
+        [values addObject:value ? (id)@(*value) : (id)NSNull.null];
+        count += value.has_value();
+    }
+    for (ANEGraphOperation *operation in operations)
+        [request noteTasks:count forOperation:operation];
+    return values;
+}
+
 @implementation ANEH13Compiler
 + (BOOL)compileMILData:(NSData *)milData
              modelRoot:(NSURL *)modelRoot
@@ -3143,6 +3163,9 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
     if (module.functions.count != 1)
         return reject(diagnostics, @"H13 requires exactly one function");
     ANEGraphFunction *function = module.functions[0];
+    MILBinaryPoint *binaryPoint = [MILBinaryPoint requestFromProgram:syntax
+        function:function diagnostics:diagnostics];
+    if (!binaryPoint) return NO;
     for (ANEGraphOperation *candidate in function.operations) {
         if ([candidate.operationName isEqualToString:@"split"]) {
             H13SplitAliasPlan plan{};
@@ -3855,7 +3878,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                     };
                     [operations addObject:[[ANEGraphOperation alloc]
                         initWithOperationName:@"matmul" results:@[partial]
-                        arguments:matmulArguments attributes:@{}
+                        arguments:matmulArguments attributes:candidate.attributes
                         range:candidate.range]];
                     [manifestValues addObject:partial];
                     [partials addObject:partial];
@@ -3931,7 +3954,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                                 initWithName:partialName type:rowOutputType];
                             ANEGraphOperation *partialOperation = [[ANEGraphOperation alloc]
                                 initWithOperationName:@"matmul" results:@[partial]
-                                arguments:matmulArguments attributes:@{}
+                                arguments:matmulArguments attributes:candidate.attributes
                                 range:candidate.range];
                             [reductionOffsets setObject:@(row * reduction + chunk * 512)
                                                  forKey:partialOperation];
@@ -3958,7 +3981,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                     } else {
                         ANEGraphOperation *matmulOperation = [[ANEGraphOperation alloc]
                             initWithOperationName:@"matmul" results:@[matrix]
-                            arguments:matmulArguments attributes:@{}
+                            arguments:matmulArguments attributes:candidate.attributes
                             range:candidate.range];
                         [reductionOffsets setObject:@(row * reduction)
                                              forKey:matmulOperation];
@@ -4021,7 +4044,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                         initWithName:partialName type:matmulResult.type];
                     ANEGraphOperation *partialOperation = [[ANEGraphOperation alloc]
                         initWithOperationName:@"matmul" results:@[partial]
-                        arguments:matmulArguments attributes:@{} range:candidate.range];
+                        arguments:matmulArguments attributes:candidate.attributes range:candidate.range];
                     [reductionOffsets setObject:@(chunk * 512)
                                          forKey:partialOperation];
                     [reductionCounts setObject:@(MIN((NSUInteger)512,
@@ -4046,7 +4069,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             } else {
                 ANEGraphOperation *matmulOperation = [[ANEGraphOperation alloc]
                     initWithOperationName:@"matmul" results:@[matmulResult]
-                    arguments:matmulArguments attributes:@{} range:candidate.range];
+                    arguments:matmulArguments attributes:candidate.attributes range:candidate.range];
                 [operations addObject:matmulOperation];
                 [manifestValues addObject:matmulResult];
             }
@@ -4443,6 +4466,11 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                     return NO;
                 if (program.chunkedAccumulation)
                     [chunkedAccumulations addObject:operation.results[0].name];
+                // A composed chain takes one value, set after the fusion below.
+                NSNumber *bits = chainSchedule
+                    ? nil : [binaryPoint bitsForOperation:operation];
+                NSArray *points = bits
+                    ? setBinaryPoint(program, bits, binaryPoint, @[operation]) : nil;
                 std::vector<std::uint8_t> anec = ane::h13::encodeANEC(program);
                 NSMutableArray *inputRecords =
                     [NSMutableArray arrayWithCapacity:inputs.count];
@@ -4560,6 +4588,11 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                     @"constantBytes": @(program.constants.size()),
                     @"scratchBytes": @(program.scratchAllocationBytes),
                 };
+                if (points) {
+                    NSMutableDictionary *extended = [record mutableCopy];
+                    extended[@"taskBinaryPoints"] = points;
+                    record = extended;
+                }
                 [dispatchPlan addObject:@(programIndex)];
                 if (streamPrograms) {
                     [programFiles addObject:file];
@@ -4676,6 +4709,12 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                     "h13.chain-unrepresentable-edge: this producer encoding carries no decoded post-operation field");
             chainPrograms.resize(1);
             ane::h13::Program combined = ane::h13::composePrograms(chainPrograms);
+            NSNumber *bits = nil;
+            if (![binaryPoint getBits:&bits forComposedOperations:sourceOperations
+                          diagnostics:diagnostics])
+                return NO;
+            NSArray *points = bits
+                ? setBinaryPoint(combined, bits, binaryPoint, sourceOperations) : nil;
             std::vector<std::uint8_t> bytes = ane::h13::encodeANEC(combined);
             NSData *combinedPayload = nil;
             if (hwx) {
@@ -4701,7 +4740,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
             [fusedOutput removeObjectForKey:@"role"];
             [fusedOutput removeObjectForKey:@"slice"];
             NSString *file = [NSString stringWithFormat:@"program-0.%@", format];
-            NSDictionary *combinedRecord = @{
+            NSMutableDictionary *combinedRecord = [@{
                 @"file": file, @"bytes": @(combinedPayload.length),
                 @"taskDescriptors": @(combined.taskCount),
                 @"encoder": @"composed-chain", @"operation": @"chain",
@@ -4711,7 +4750,8 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
                 @"constantBytes": @(combined.constants.size()),
                 @"scratchBytes": @(combined.scratchAllocationBytes),
                 @"fused": @[finalResult],
-            };
+            } mutableCopy];
+            if (points) combinedRecord[@"taskBinaryPoints"] = points;
             [programRecords removeAllObjects];
             [programRecords addObject:combinedRecord];
             [payloads removeAllObjects];
@@ -4855,6 +4895,7 @@ static BOOL lowerOperation(ANEGraphOperation *operation, NSURL *modelRoot,
         }];
     }
 
+    if (![binaryPoint verifyWithDiagnostics:diagnostics]) return NO;
     NSMutableDictionary *manifest = [@{
         @"schema": @"mil-hwxc.h13-anec-package.v2",
         @"target": @"H13", @"artifactFormat": format,
