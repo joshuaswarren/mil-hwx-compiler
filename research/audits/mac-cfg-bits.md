@@ -130,4 +130,11 @@ its reciprocal.
 
 ## Pinned fields
 
-None yet.
+| Target | Field | Bits | Evidence |
+|---|---|---|---|
+| h13 | BinaryPoint | 8-12 | `research/bitfield_sweeps/h13-maccfg-binary-point.json` |
+| h14 | BinaryPoint | 8-12 | `research/bitfield_sweeps/h14-maccfg-binary-point.json` |
+| h15 | BinaryPoint | 8-12 | `research/bitfield_sweeps/h15-maccfg-binary-point.json` |
+| h16 | BinaryPoint | 8-13 | `research/bitfield_sweeps/h16-maccfg-binary-point.json` |
+| h17 | BinaryPoint | 8-13 | `research/bitfield_sweeps/h17-maccfg-binary-point.json` |
+| h18 | BinaryPoint | 8-13 | `research/bitfield_sweeps/h18-maccfg-binary-point.json` |

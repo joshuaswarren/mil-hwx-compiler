@@ -5,7 +5,26 @@ MacCfg's binary point. Each sample is a word the reference compiler wrote and th
 should read in it. `research/td_bitfields.py` finds the bit ranges that fit and, once a field is
 in its `PINNED` table, checks every sample against it.
 
-No fixture is checked in yet, and no field is pinned.
+## What is pinned
+
+MacCfg's **BinaryPoint**, on all six targets, by the `*-maccfg-binary-point.json` files here. They
+hold the words the reference compiler wrote for the program attribute `ANEBinaryPoint = int32(B)`,
+which sets the fractional bits B of the accumulator. `research/mint_binary_point_probes.py` made the
+compiles.
+
+| Targets | Bits | Reading |
+|---|---|---|
+| H13, H14, H15 | 8 to 12 | B - 20 in two's complement |
+| H16, H17, H18 | 8 to 13 | B - 20 in two's complement |
+
+- The compiler accepts B from 4 to 31. Without the attribute it writes 16: `0x00101c00` on H13 to
+  H15, `0x00103c00` on H16 to H18.
+- **A task descriptor without the word is not one that nothing moved.** H14 to H18 leave MacCfg out
+  when it would be `0x00100000`, which is B = 20 with no other bit set. So those files have no sample
+  at B = 20 for such a task. H13 writes the word always.
+- H13 also writes `0x00100000` where KernelCfg bit 1 is clear, an `add` for example. The field reads
+  20 there. The sweep compiled an `add` and a `mul`, and neither has a sample here, so the attribute
+  did not move their words. Do not take that 20 for a setting in use.
 
 ## Format
 
