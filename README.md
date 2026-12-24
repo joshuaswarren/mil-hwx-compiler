@@ -201,6 +201,7 @@ You can use it to make reference outputs without a device.
 | `make test-h14-parity` | H14 output byte-equal to decoded Apple oracles. 718 cases at v0.1.0 |
 | `make test-h14-exp-model` | A model of the H14 `exp` program against saved M2 Max output. Needs NumPy, so it is not part of `make test` |
 | `make test-h17-parity`, `make test-h18-parity` | H17/H18 elementwise, unary, scalar-constant and constant-weight matmul HWX byte-equal to decoded Apple oracles, plus named refusals, a nonuniform-weight `__KERN_0` packing check, and the `transpose_y=false`, `linear` and surface-name forms. 165 + 36 H17 cases, 167 + 36 H18 cases. Not device-run |
+| `make test-binary-point-streams` | The binary point of every fp16, int8 and PE task in 22,911 task descriptors of Apple's compiler. Needs only a C++17 compiler and Python |
 | `scripts/verify-linux-compiler.sh all` | Build, software tests, emission, and hygiene on Linux |
 | `make test` | The full macOS suite |
 

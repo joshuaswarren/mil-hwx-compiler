@@ -356,7 +356,15 @@ test-binary-point: $(BUILD)/test_binary_point $(BUILD)/mil-hwxc
 	$(BUILD)/test_binary_point
 	python3 tests/test_binary_point_cli.py
 
-test: test-binary-point test-h13 test-h13-parity test-h13-reference test-h13-simulation test-h14-parity test-h17-parity test-h18-parity test-h18g-parity test-hwx-inspection
+# Needs a C++17 compiler and Python only: no mil-hwxc, so it also runs where GNUstep is missing.
+$(BUILD)/binary_point_driver: lib/HWX/BinaryPoint.cpp tests/binary_point_driver.cpp lib/HWX/BinaryPoint.h | $(BUILD)
+	$(CXX) -O2 -std=c++17 -Wall -Wextra -Werror -Ilib/HWX $(filter %.cpp,$^) -o $@
+
+.PHONY: test-binary-point-streams
+test-binary-point-streams: $(BUILD)/binary_point_driver
+	python3 tests/test_binary_point_streams.py $<
+
+test: test-binary-point test-binary-point-streams test-h13 test-h13-parity test-h13-reference test-h13-simulation test-h14-parity test-h17-parity test-h18-parity test-h18g-parity test-hwx-inspection
 
 .PHONY: test-h13-hardware
 test-h13-hardware: $(BUILD)/mil-hwxc $(BUILD)/h13_exec
