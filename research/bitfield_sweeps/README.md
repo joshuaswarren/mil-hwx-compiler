@@ -1,0 +1,69 @@
+# Bit-field sweep fixtures
+
+A fixture here records compiles that pin one field of a task-descriptor register word, such as
+MacCfg's binary point. Each sample is a word the reference compiler wrote and the value the field
+should read in it. `research/td_bitfields.py` finds the bit ranges that fit and, once a field is
+in its `PINNED` table, checks every sample against it.
+
+No fixture is checked in yet, and no field is pinned.
+
+## Format
+
+One file per target and sweep, named `<target>-<register>-<what varied>.json`:
+
+```json
+{
+  "schema": 1,
+  "target": "h13",
+  "register": "MacCfg",
+  "source": {"host": "...", "compiler": "...", "date": "2026-12-24"},
+  "samples": [
+    {"case": "conv_q8_scale_2e-7", "task": 0, "word": "0x00101c00",
+     "expected": {"BinaryPoint": 7}, "knobs": {"scale": 0.0078125}}
+  ]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `target` | `h13` to `h18` |
+| `register` | a key of `REGISTERS` in `td_bitfields.py`; today `MacCfg` |
+| `source` | where and with what the compiles ran; any keys, not empty |
+| `case`, `task` | the compile and the task-descriptor index the word came from |
+| `word` | the register word, hex |
+| `expected` | field name to the raw value its bits should hold in this word |
+| `knobs` | optional; what the compile varied, kept for the record |
+
+`schema` is the integer 1, `word` is `0x` and hex digits that fit 32 bits, and every reading is a
+non-negative integer that fits 32 bits. Any other key is kept and ignored.
+
+`expected` is the raw reading of the bits, not a derived quantity. If the compiler stores a binary
+point as an offset or a negated shift, write down the stored number.
+
+The example above shows the shape only. Its numbers are not measurements.
+
+## Pinning a field
+
+```
+python3 research/td_bitfields.py pin research/bitfield_sweeps/h13-MacCfg-scale.json
+```
+
+This prints, for each field named in `expected`, every least-significant bit at which some width
+reads the expected value in all samples, with the narrowest and widest width that do. Three outcomes:
+
+- **One position.** Add a `Field` to `PINNED` in `td_bitfields.py` with this file as its evidence,
+  then run `python3 research/td_bitfields.py report` to refresh `research/audits/mac-cfg-bits.md`.
+  If the widest width is larger than the narrowest, the bits above the field were zero in every
+  sample: pin the narrowest, or add a sample that sets them.
+- **Several positions.** The samples do not separate them. Add compiles whose words differ in the
+  bits between the candidates.
+- **None, or one expected value only.** The rule behind `expected` is wrong, the samples mix two
+  fields, or nothing varied.
+
+A sweep needs at least two different expected values per field. Words where a field never changes
+cannot tell it from a constant, which is why the oracle corpus alone pins nothing: see the report.
+
+## Checks
+
+`python3 tests/test_td_bitfields.py` loads every fixture here, refuses one that breaks the format,
+decodes each sample against `PINNED`, and fails on a sample a pinned field reads differently.
