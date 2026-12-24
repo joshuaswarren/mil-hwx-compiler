@@ -63,6 +63,19 @@ reads the expected value in all samples, with the narrowest and widest width tha
 A sweep needs at least two different expected values per field. Words where a field never changes
 cannot tell it from a constant, which is why the oracle corpus alone pins nothing: see the report.
 
+## What the corpus shows before any sweep
+
+`research/audits/mac-cfg-bits.md` has two sections to read before choosing what a sweep varies:
+
+- **What bits 10 to 13 go with.** Each of H14 to H18 has one value there. H13 has two, 7 and 0, and
+  0 is exactly the task descriptors whose KernelCfg has bit 1 clear. No other bit of the NE words
+  sorts them that way. A sweep on H13 has to tell a field that follows a number from one that is on
+  or off with that bit.
+- **Cases with an 8-bit tensor.** The corpus has two, both on H16: a `quantize` and a `dequantize`
+  with scale 1/8. Neither writes an NE block, so neither has a MacCfg. The scale is in the PE block
+  as an fp32 word. Changing the scale of such a boundary may then never reach MacCfg: check that a
+  compile's task descriptor writes the word before recording it as a sample.
+
 ## Checks
 
 `python3 tests/test_td_bitfields.py` loads every fixture here, refuses one that breaks the format,

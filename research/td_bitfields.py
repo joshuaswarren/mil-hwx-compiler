@@ -7,7 +7,8 @@ range that reads the expected value in all of them, so the evidence decides the 
 nobody's memory of a register map does. A pinned field goes into PINNED with the fixture that
 pins it, and every fixture is decoded against PINNED from then on.
 
-    td_bitfields.py report [--check]     research/audits/mac-cfg-bits.md from research/oracles
+    td_bitfields.py report [--check]     research/audits/mac-cfg-bits.md from research/oracles:
+                                         MacCfg's words, what bits 10 to 13 go with, the 8-bit cases
     td_bitfields.py pin FIXTURE.json ... the bit ranges a sweep fixture allows, per field
     td_bitfields.py decode TARGET WORD   the pinned fields of one word, and the bits left over
 
@@ -25,6 +26,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
+import struct
 import sys
 from typing import Any, Iterable
 
@@ -37,6 +39,12 @@ WORD_BITS = 32
 
 # register -> (block name in the oracle JSON, byte offset of the word inside that block)
 REGISTERS = {"MacCfg": ("ne", 4)}
+# The first five words of the NE block, in address order (research/h14-oracle-analysis.py NE_NAMES).
+NE_WORDS = ("KernelCfg", "MacCfg", "MatrixVectorBias", "AccBias", "PostScale")
+# (lsb, width) of the MacCfg bits Workbook #334 asks about. In the corpus, 10 to 12 are set in every
+# word of H14 to H18 and differ on H13, and 13 is set on H16 to H18 only. The report says what they go
+# with. It does not say what they mean: that takes a sweep fixture.
+WATCHED = (10, 4)
 
 
 @dataclass(frozen=True)
@@ -133,9 +141,102 @@ def register_words(doc: dict[str, Any], register: str) -> list[tuple[int, int, i
 def corpus(target: str, register: str, oracles: Path = ORACLES) -> list[tuple[str, int, int, int | None]]:
     """(case, task index, address, word) for every task descriptor of a target's oracle JSON."""
     rows = []
-    for path in sorted((oracles / target).glob("*.json")):
+    for name, doc in documents(target, oracles):
+        rows.extend((name, index, address, word) for index, address, word in register_words(doc, register))
+    return rows
+
+
+def documents(target: str, oracles: Path = ORACLES) -> Iterable[tuple[str, dict[str, Any]]]:
+    """(name, document) for every oracle JSON of a target, subdirectories included (H13 keeps its
+    batched, boolean and layout captures in three). The files directly in the target's directory come
+    first, in file-name order, under their case name. A file in a subdirectory is named by its path
+    there without `.json`, because its case name can repeat one from the directory above."""
+    base = oracles / target
+    for path in sorted(base.rglob("*.json"), key=lambda path: (path.parent != base, path)):
         doc = json.loads(path.read_text())
-        rows.extend((doc["case"], index, address, word) for index, address, word in register_words(doc, register))
+        yield (doc["case"] if path.parent == base else path.relative_to(base).with_suffix("").as_posix()), doc
+
+
+def ne_rows(doc: dict[str, Any]) -> list[tuple[int, dict[str, int]]]:
+    """(task index, {NE word name: value}) for each task descriptor that has an NE block.
+    A word the oracle JSON does not list is left out: an absent write is not a zero write."""
+    rows = []
+    for index, task in enumerate(doc.get("task_descriptors") or []):
+        for base, block in task["blocks"].items():
+            if block.get("name") != "ne":
+                continue
+            words = {int(key, 16): int(value, 16) for key, value in block["words"].items()}
+            rows.append((index, {name: words[int(base, 16) + 4 * slot]
+                                 for slot, name in enumerate(NE_WORDS) if int(base, 16) + 4 * slot in words}))
+    return rows
+
+
+def single_bit_splits(rows: Iterable[dict[str, int]], lsb: int, width: int) -> list[tuple[str, int, int, int]]:
+    """(word name, bit, value when clear, value when set) for every bit of another NE word that sorts
+    the task descriptors by MacCfg bits lsb..lsb+width-1: every descriptor with the bit clear reads
+    one value there, every descriptor with it set reads one other value.
+
+    Descriptors that list no MacCfg are left out. A word that one of the others does not list splits
+    nothing, because its bit is unknown there."""
+    rows = [row for row in rows if "MacCfg" in row]
+    mask = (1 << width) - 1
+    splits = []
+    for name in NE_WORDS:
+        if name == "MacCfg" or any(name not in row for row in rows):
+            continue
+        for bit in range(WORD_BITS):
+            seen: tuple[set[int], set[int]] = (set(), set())
+            for row in rows:
+                seen[row[name] >> bit & 1].add(row["MacCfg"] >> lsb & mask)
+            if len(seen[0]) == 1 and len(seen[1]) == 1 and seen[0] != seen[1]:
+                splits.append((name, bit, min(seen[0]), min(seen[1])))
+    return splits
+
+
+EIGHT_BIT_TENSOR = re.compile(r"tensor<u?int8\b")
+
+
+def scale_values(mil: str) -> list[float]:
+    """The values of the float constants that a `scale = name` argument in the MIL text names."""
+    values = []
+    for name in dict.fromkeys(re.findall(r"\bscale\s*=\s*(\w+)", mil)):
+        for text in re.findall(rf"\b{name}\s*=\s*const\(\)\[[^\]]*?\bval\s*=\s*fp(?:16|32)\(([^)]+)\)", mil):
+            values.append(float.fromhex(text) if "0x" in text.lower() else float(text))
+    return values
+
+
+def float_encodings(value: float) -> dict[int, str]:
+    """{word: 'fp16' or 'fp32'} for the encodings of `value` that a 32-bit word can hold whole."""
+    found = {}
+    for code, label in (("<e", "fp16"), ("<f", "fp32")):
+        try:
+            raw = struct.pack(code, value)
+        except (OverflowError, struct.error):
+            continue
+        found[int.from_bytes(raw, "little")] = label
+    return found
+
+
+def eight_bit_rows(doc: dict[str, Any]) -> list[tuple[int, list[str], int | None, list[str]]]:
+    """For a case whose MIL declares an 8-bit tensor, one row per task descriptor:
+    (task index, names of the blocks it writes, MacCfg or None, the words that are the fp16 or fp32
+    encoding of a `scale` argument or of its reciprocal). Any other case gives no rows."""
+    mil = doc.get("mil") or ""
+    if not EIGHT_BIT_TENSOR.search(mil):
+        return []
+    wanted: dict[int, str] = {}
+    for scale in scale_values(mil):
+        for value, what in ((scale, "the scale"), (1 / scale if scale else None, "1 / scale")):
+            if value is not None:
+                for word, kind in float_encodings(value).items():
+                    wanted.setdefault(word, f"{kind} {value:g}, {what}")
+    mac_cfg = {index: word for index, _, word in register_words(doc, "MacCfg")}
+    rows = []
+    for index, task in enumerate(doc.get("task_descriptors") or []):
+        hits = [f"`{address}` = `{value}` ({wanted[int(value, 16)]})"
+                for block in task["blocks"].values() for address, value in sorted(block["words"].items())
+                if int(value, 16) in wanted]
+        rows.append((index, [block.get("name", "?") for block in task["blocks"].values()], mac_cfg.get(index), hits))
     return rows
 
 
@@ -245,8 +346,55 @@ def report(oracles: Path = ORACLES) -> str:
         "|---|---|---|---|---|---|",
     ]
     details = []
+    lsb, width = WATCHED
+    watched = f"{lsb} to {lsb + width - 1}"
+    goes_with = [
+        "", f"## What bits {watched} go with", "",
+        f"The value of MacCfg bits {watched} in each target, and every bit of the other NE words",
+        f"({', '.join(name for name in NE_WORDS if name != 'MacCfg')}) that sorts the task descriptors the same way:",
+        "all descriptors with that bit clear read one value, all with it set read another. A bit listed",
+        "here goes with the value in this corpus. Nothing here says one causes the other.",
+        "",
+        "| Target | Value: task descriptors | Bits that split the descriptors by that value |",
+        "|---|---|---|",
+    ]
+    eight_bit = [
+        "", "## Cases with an 8-bit tensor", "",
+        "Every case whose MIL declares an `int8` or `uint8` tensor, one row per task descriptor. The last",
+        "column lists the words that are the fp16 or fp32 encoding of a `scale` argument of the MIL, or of",
+        "its reciprocal.",
+        "",
+        "| Target | Case | Task descriptor | Blocks written | MacCfg | Words equal to the scale or 1 / scale |",
+        "|---|---|---|---|---|---|",
+    ]
+    eight_bit_cases = 0
     for target in TARGETS:
-        rows = corpus(target, "MacCfg", oracles)
+        rows, ne = [], []
+        nested_files = nested_rows = repeated_files = repeated_rows = 0
+        programs: set[str] = set()
+        for name, doc in documents(target, oracles):
+            mac_cfg = register_words(doc, "MacCfg")
+            rows.extend((name, index, address, word) for index, address, word in mac_cfg)
+            if "/" in name:
+                nested_files += 1
+                nested_rows += len(mac_cfg)
+            digest = doc.get("hwx_sha256")
+            if digest and mac_cfg:
+                repeated_files += digest in programs
+                repeated_rows += len(mac_cfg) if digest in programs else 0
+                programs.add(digest)
+            ne.extend(words for _, words in ne_rows(doc))
+            found = eight_bit_rows(doc)
+            eight_bit_cases += bool(found)
+            eight_bit += [f"| {target} | {name} | {index} | {', '.join(blocks)} | "
+                          f"{'not written' if word is None else f'`0x{word:08x}`'} | {'; '.join(hits) or 'none'} |"
+                          for index, blocks, word, hits in found]
+        values = Counter(words["MacCfg"] >> lsb & ((1 << width) - 1) for words in ne if "MacCfg" in words)
+        splits = single_bit_splits(ne, lsb, width)
+        goes_with.append(
+            f"| {target} | {', '.join(f'{value}: {count}' for value, count in sorted(values.items(), key=lambda item: (-item[1], item[0])))} | "
+            + ("; ".join(f"{name} bit {bit} (clear: {clear}, set: {is_set})" for name, bit, clear, is_set in splits)
+               or ("one value, nothing to split" if len(values) < 2 else "none")) + " |")
         words = [word for _, _, _, word in rows if word is not None]
         addresses = sorted({address for _, _, address, _ in rows})
         always, differ = bit_classes(words)
@@ -263,7 +411,15 @@ def report(oracles: Path = ORACLES) -> str:
         missing = sum(word is None for _, _, _, word in rows)
         if missing:
             details += ["", f"{missing} task descriptors have an NE block whose JSON does not list the word."]
-    lines += details + ["", "## Pinned fields", ""]
+        if nested_files:
+            details += ["", f"{nested_rows} of the task descriptors are in the {nested_files} files of this target's subdirectories."]
+        if repeated_files:
+            details += ["", (f"{repeated_rows} task descriptors are counted twice: "
+                             + ("1 program is" if repeated_files == 1 else f"{repeated_files} programs are")
+                             + " in the corpus under a second file name with the same `hwx_sha256`.")]
+    if not eight_bit_cases:
+        eight_bit = eight_bit[:3] + ["None."]
+    lines += details + goes_with + eight_bit + ["", "## Pinned fields", ""]
     pinned = [(target, field) for target in TARGETS for field in PINNED["MacCfg"][target]]
     if pinned:
         lines += ["| Target | Field | Bits | Evidence |", "|---|---|---|---|"]
