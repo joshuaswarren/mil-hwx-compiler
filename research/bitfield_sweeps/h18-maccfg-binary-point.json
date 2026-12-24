@@ -1,0 +1,1189 @@
+{
+ "schema": 1,
+ "target": "h18",
+ "register": "MacCfg",
+ "source": {
+  "host": "Apple M1 Ultra",
+  "compiler": "ANECompiler of macOS 26.6.2 (25G83)",
+  "date": "2026-12-23"
+ },
+ "samples": [
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103100",
+   "expected": {
+    "BinaryPoint": 49
+   },
+   "knobs": {
+    "ANEBinaryPoint": 5
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103300",
+   "expected": {
+    "BinaryPoint": 51
+   },
+   "knobs": {
+    "ANEBinaryPoint": 7
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103400",
+   "expected": {
+    "BinaryPoint": 52
+   },
+   "knobs": {
+    "ANEBinaryPoint": 8
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103500",
+   "expected": {
+    "BinaryPoint": 53
+   },
+   "knobs": {
+    "ANEBinaryPoint": 9
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103600",
+   "expected": {
+    "BinaryPoint": 54
+   },
+   "knobs": {
+    "ANEBinaryPoint": 10
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103700",
+   "expected": {
+    "BinaryPoint": 55
+   },
+   "knobs": {
+    "ANEBinaryPoint": 11
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103900",
+   "expected": {
+    "BinaryPoint": 57
+   },
+   "knobs": {
+    "ANEBinaryPoint": 13
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103a00",
+   "expected": {
+    "BinaryPoint": 58
+   },
+   "knobs": {
+    "ANEBinaryPoint": 14
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103b00",
+   "expected": {
+    "BinaryPoint": 59
+   },
+   "knobs": {
+    "ANEBinaryPoint": 15
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103d00",
+   "expected": {
+    "BinaryPoint": 61
+   },
+   "knobs": {
+    "ANEBinaryPoint": 17
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103e00",
+   "expected": {
+    "BinaryPoint": 62
+   },
+   "knobs": {
+    "ANEBinaryPoint": 18
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00103f00",
+   "expected": {
+    "BinaryPoint": 63
+   },
+   "knobs": {
+    "ANEBinaryPoint": 19
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100100",
+   "expected": {
+    "BinaryPoint": 1
+   },
+   "knobs": {
+    "ANEBinaryPoint": 21
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100200",
+   "expected": {
+    "BinaryPoint": 2
+   },
+   "knobs": {
+    "ANEBinaryPoint": 22
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100300",
+   "expected": {
+    "BinaryPoint": 3
+   },
+   "knobs": {
+    "ANEBinaryPoint": 23
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100400",
+   "expected": {
+    "BinaryPoint": 4
+   },
+   "knobs": {
+    "ANEBinaryPoint": 24
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100500",
+   "expected": {
+    "BinaryPoint": 5
+   },
+   "knobs": {
+    "ANEBinaryPoint": 25
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100600",
+   "expected": {
+    "BinaryPoint": 6
+   },
+   "knobs": {
+    "ANEBinaryPoint": 26
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100700",
+   "expected": {
+    "BinaryPoint": 7
+   },
+   "knobs": {
+    "ANEBinaryPoint": 27
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100800",
+   "expected": {
+    "BinaryPoint": 8
+   },
+   "knobs": {
+    "ANEBinaryPoint": 28
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100900",
+   "expected": {
+    "BinaryPoint": 9
+   },
+   "knobs": {
+    "ANEBinaryPoint": 29
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100a00",
+   "expected": {
+    "BinaryPoint": 10
+   },
+   "knobs": {
+    "ANEBinaryPoint": 30
+   }
+  },
+  {
+   "case": "mm_rt_64",
+   "task": 1,
+   "word": "0x00100b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "mm_rt_640",
+   "task": 1,
+   "word": "0x00103000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_rt_640",
+   "task": 1,
+   "word": "0x00103200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_rt_640",
+   "task": 1,
+   "word": "0x00103800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_rt_640",
+   "task": 1,
+   "word": "0x00103c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_rt_640",
+   "task": 1,
+   "word": "0x00100b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "mm_rt_64_scale",
+   "task": 1,
+   "word": "0x00103000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_rt_64_scale",
+   "task": 1,
+   "word": "0x00103200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_rt_64_scale",
+   "task": 1,
+   "word": "0x00103800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_rt_64_scale",
+   "task": 1,
+   "word": "0x00103c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_rt_64_scale",
+   "task": 1,
+   "word": "0x00100b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "mm_rt_64_relu",
+   "task": 1,
+   "word": "0x00113000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_rt_64_relu",
+   "task": 1,
+   "word": "0x00113200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_rt_64_relu",
+   "task": 1,
+   "word": "0x00113800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_rt_64_relu",
+   "task": 1,
+   "word": "0x00113c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_rt_64_relu",
+   "task": 1,
+   "word": "0x00110000",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "mm_rt_64_relu",
+   "task": 1,
+   "word": "0x00110b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 0,
+   "word": "0x0010300c",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 1,
+   "word": "0x08103000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 0,
+   "word": "0x0010320c",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 1,
+   "word": "0x08103200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 0,
+   "word": "0x0010380c",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 1,
+   "word": "0x08103800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 0,
+   "word": "0x00103c0c",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 1,
+   "word": "0x08103c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 0,
+   "word": "0x0010000c",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 1,
+   "word": "0x08100000",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 0,
+   "word": "0x00100b0c",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "mm_const_256",
+   "task": 1,
+   "word": "0x08100b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 0,
+   "word": "0x0010300c",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 1,
+   "word": "0x08103000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 2,
+   "word": "0x08103000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 0,
+   "word": "0x0010320c",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 1,
+   "word": "0x08103200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 2,
+   "word": "0x08103200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 0,
+   "word": "0x0010380c",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 1,
+   "word": "0x08103800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 2,
+   "word": "0x08103800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 0,
+   "word": "0x00103c0c",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 1,
+   "word": "0x08103c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 2,
+   "word": "0x08103c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 0,
+   "word": "0x0010000c",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 1,
+   "word": "0x08100000",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 2,
+   "word": "0x08100000",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 0,
+   "word": "0x00100b0c",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 1,
+   "word": "0x08100b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "mm_const_pair",
+   "task": 2,
+   "word": "0x08100b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "conv_k1_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00103000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "conv_k1_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00103200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "conv_k1_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00103800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "conv_k1_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00103c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "conv_k1_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00100b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "conv_k3_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00103000",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "conv_k3_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00103200",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "conv_k3_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00103800",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "conv_k3_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00103c00",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "conv_k3_c64_n64_s8_bias0",
+   "task": 0,
+   "word": "0x00100b00",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "unary_relu_c64",
+   "task": 0,
+   "word": "0x0011300c",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "unary_relu_c64",
+   "task": 0,
+   "word": "0x0011320c",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "unary_relu_c64",
+   "task": 0,
+   "word": "0x0011380c",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "unary_relu_c64",
+   "task": 0,
+   "word": "0x00113c0c",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "unary_relu_c64",
+   "task": 0,
+   "word": "0x0011000c",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "unary_relu_c64",
+   "task": 0,
+   "word": "0x00110b0c",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "unary_tanh_c64",
+   "task": 0,
+   "word": "0x0012300c",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "unary_tanh_c64",
+   "task": 0,
+   "word": "0x0012320c",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "unary_tanh_c64",
+   "task": 0,
+   "word": "0x0012380c",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "unary_tanh_c64",
+   "task": 0,
+   "word": "0x00123c0c",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "unary_tanh_c64",
+   "task": 0,
+   "word": "0x0012000c",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "unary_tanh_c64",
+   "task": 0,
+   "word": "0x00120b0c",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 0,
+   "word": "0x0010300c",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 3,
+   "word": "0x0012300c",
+   "expected": {
+    "BinaryPoint": 48
+   },
+   "knobs": {
+    "ANEBinaryPoint": 4
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 0,
+   "word": "0x0010320c",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 3,
+   "word": "0x0012320c",
+   "expected": {
+    "BinaryPoint": 50
+   },
+   "knobs": {
+    "ANEBinaryPoint": 6
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 0,
+   "word": "0x0010380c",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 3,
+   "word": "0x0012380c",
+   "expected": {
+    "BinaryPoint": 56
+   },
+   "knobs": {
+    "ANEBinaryPoint": 12
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 0,
+   "word": "0x00103c0c",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 3,
+   "word": "0x00123c0c",
+   "expected": {
+    "BinaryPoint": 60
+   },
+   "knobs": {
+    "ANEBinaryPoint": 16
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 0,
+   "word": "0x0010000c",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 3,
+   "word": "0x0012000c",
+   "expected": {
+    "BinaryPoint": 0
+   },
+   "knobs": {
+    "ANEBinaryPoint": 20
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 0,
+   "word": "0x00100b0c",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  },
+  {
+   "case": "softmax_1x64x8x8",
+   "task": 3,
+   "word": "0x00120b0c",
+   "expected": {
+    "BinaryPoint": 11
+   },
+   "knobs": {
+    "ANEBinaryPoint": 31
+   }
+  }
+ ]
+}
