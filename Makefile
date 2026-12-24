@@ -354,7 +354,7 @@ $(BUILD)/test_binary_point: lib/HWX/BinaryPoint.cpp tests/test_binary_point.cpp 
 .PHONY: test-binary-point
 test-binary-point: $(BUILD)/test_binary_point $(BUILD)/mil-hwxc
 	$(BUILD)/test_binary_point
-	python3 tests/test_binary_point.py
+	python3 tests/test_binary_point_cli.py
 
 test: test-binary-point test-h13 test-h13-parity test-h13-reference test-h13-simulation test-h14-parity test-h17-parity test-h18-parity test-h18g-parity test-hwx-inspection
 

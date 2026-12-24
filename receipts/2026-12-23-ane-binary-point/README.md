@@ -77,6 +77,23 @@ of 256 sums of normal random products, against fp64:
 |---|---|---|---|---|---|---|---|---|---|
 | Error | 0.529 | 2.87e-2 | 1.18e-3 | 2.22e-4 | 2.12e-4 | 2.12e-4 | 2.12e-4 | 158 overflow | 2.12e-4 |
 
+**How a small product is rounded is not known.** I compared the 256 sums of random products with a
+model that rounds each exact product once to a step of 2^-B and then adds. I tried seven rules:
+down, toward zero, and to nearest with five ways to break ties.
+
+| B | Error on the M1, in steps (standard deviation) | Model, to nearest | Sums equal to the model, best rule |
+|---|---|---|---|
+| 4 | 8.3 | 4.0 | 12 of 256 |
+| 8 | 7.2 | 4.6 | 11 of 256 |
+| 16 | | | 242 of 256 |
+| 24 | | | 256 of 256 |
+
+The M1 loses more than one rounding to nearest. At B = 8 I also tried splitting a factor in two,
+rounding the product to 4 to 20 bits first, and adding groups of 2 to 64 products first. None gave
+the measured bits.
+Products of exactly half a step added nothing (2^-20 at B = 19). Every sum is inside the range that
+rounding each product up or down allows.
+
 So a larger B helps where products are small, such as scaled activations, and only if no sum can
 reach 2^(31-B).
 
