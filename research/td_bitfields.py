@@ -53,9 +53,48 @@ class Field:
     def extract(self, word: int) -> int:
         return (word & self.mask) >> self.lsb
 
+    def insert(self, word: int, value: int) -> int:
+        """`word` with this field set to `value` and every other bit kept."""
+        if not 0 <= word < 1 << WORD_BITS:
+            raise ValueError(f"0x{word:x} is not a {WORD_BITS}-bit word")
+        if not 0 <= value < 1 << self.width:
+            raise ValueError(f"{self.name}: {value} does not fit in {self.width} bits")
+        return word & ~self.mask | value << self.lsb
+
 
 # register -> target -> its pinned fields. A field enters with a sweep fixture that fits one lsb only.
-PINNED: dict[str, dict[str, tuple[Field, ...]]] = {"MacCfg": {target: () for target in TARGETS}}
+PINNED: dict[str, dict[str, tuple[Field, ...]]] = {"MacCfg": {
+    target: (Field("BinaryPoint", 8, 5 if target in ("h13", "h14", "h15") else 6,
+                   f"bitfield_sweeps/{target}-maccfg-binary-point.json"),)
+    for target in TARGETS}}
+
+# The BinaryPoint field holds the accumulator's fractional bits less this, in two's complement.
+BINARY_POINT_BIAS = 20
+BINARY_POINTS = range(4, 32)  # the settings the reference compiler accepts for ANEBinaryPoint
+
+
+def binary_point_field(target: str) -> Field:
+    return next(field for field in PINNED["MacCfg"][target] if field.name == "BinaryPoint")
+
+
+def binary_point(word: int, target: str) -> int:
+    """The fractional bits a MacCfg word asks for. Raises ValueError for a reading the compiler does
+    not accept as a setting: most such words belong to another target."""
+    field = binary_point_field(target)
+    raw = decode(word, (field,))[0][field.name]
+    bits = BINARY_POINT_BIAS + raw - (raw >> field.width - 1 << field.width)
+    if bits not in BINARY_POINTS:
+        raise ValueError(f"0x{word:08x} reads as {bits} fractional bits on {target}, which is not a setting "
+                         f"({BINARY_POINTS[0]} to {BINARY_POINTS[-1]}); is it a word of another target?")
+    return bits
+
+
+def with_binary_point(word: int, target: str, bits: int) -> int:
+    """`word` with its binary point set to `bits` fractional bits and every other bit kept."""
+    if type(bits) is not int or bits not in BINARY_POINTS:
+        raise ValueError(f"{bits!r} is not a setting ({BINARY_POINTS[0]} to {BINARY_POINTS[-1]} fractional bits)")
+    field = binary_point_field(target)
+    return field.insert(word, bits - BINARY_POINT_BIAS & (1 << field.width) - 1)
 
 
 def check_table(fields: Iterable[Field]) -> None:
@@ -298,6 +337,11 @@ def main(argv: list[str] | None = None) -> int:
         values, rest = decode(args.word, PINNED["MacCfg"][args.target])
         for name, value in values.items():
             print(f"{name} = {value}")
+        try:
+            print(f"fractional bits = {binary_point(args.word, args.target)}")
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 1
         print(f"bits no pinned field claims: 0x{rest:08x}")
         return 0
     status = 0
