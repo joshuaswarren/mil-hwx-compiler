@@ -336,6 +336,7 @@ test-h18-parity: $(BUILD)/mil-hwxc
 test-h18g-parity: $(BUILD)/mil-hwxc
 	python3 tests/test_h18g_parity.py $(BUILD)/mil-hwxc
 	python3 tests/test_h18g_tiles.py $(BUILD)/mil-hwxc
+	python3 tests/test_h18g_fused.py $(BUILD)/mil-hwxc
 	python3 tests/test_h18g_add.py $(BUILD)/mil-hwxc
 	python3 tests/test_h18g_lut.py $(BUILD)/mil-hwxc
 

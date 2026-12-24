@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -424,6 +425,110 @@ inline void encodeMatvec(std::uint8_t *out, const std::uint8_t *input,
     writeWords(out + offs[4], {1, 0, 0x18, 0, 0x20, 0, 1, 3, 0, 0, 1, 0, 0xffffffff, outputBuffer});
     writeWords(out + offs[5], {1, 0, 0, taskCount, 0, 0, 0, 0,
                                static_cast<std::uint32_t>(streamB)});
+}
+
+// Fused multi-row matvec pack: [S,K] x [N,K]^T -> [S,N] in a single program,
+// S one of the oracle template row counts (2, 8, 64). `stream` is the decoded
+// H18 oracle task stream already post-processed by the caller (stream word 0
+// stamped, io records renumbered into the input-6/output-7 convention, the
+// H18 PE-write registers retargeted to their H18G addresses); `kern` is the
+// packMatvecWeights kernel table placed behind the const window in section 2.
+// Unlike the per-row pack the io surfaces declare dense byte spans — the
+// multi-task store writes whole rows instead of striding each element on the
+// 64-byte pitch — and the input record leads the io list with its vector
+// embedded dense at the pack tail. Section 4 binds the stream's renumbered
+// slots: load on 6 to the input, store on 7 to the output, 8 to the kernel.
+// This is the l00-gate0-h18g-fixed3 pack family, measured 13.86x over the
+// 64-program per-row ladder on the M6.
+inline std::size_t fusedMatvecPackBytes(std::size_t rows, std::size_t kdim,
+                                        std::size_t streamBytes,
+                                        std::size_t kernBytes) {
+    const std::size_t sec1 = 0x208 + detail::ioCount * 0x30;
+    const std::size_t secB[6] = {sec1, surfaceBytes + kernBytes, streamBytes,
+                                 0x410, 0x38, 0x28};
+    std::size_t offset =
+        (1 + detail::sectionIds.size() + detail::ioCount) * 0x20;
+    for (std::size_t i = 0; i < 6; ++i)
+        offset += (secB[i] + 15) & ~std::size_t{15};
+    return offset + rows * kdim * 2;
+}
+
+// io surfaces ladder upward from the slot base by aligned size in record
+// order (dense input, then dense output); text follows on an 0x8000
+// boundary and kern sits right behind text.
+inline std::uint32_t fusedTextOff(std::size_t rows, std::size_t kdim,
+                                  std::size_t ndim) {
+    const std::size_t ladder =
+        (rows * kdim * 2 + surfaceBytes - 1) / surfaceBytes * surfaceBytes +
+        (rows * ndim * 2 + surfaceBytes - 1) / surfaceBytes * surfaceBytes;
+    return static_cast<std::uint32_t>((ladder + 0x7fff) & ~std::size_t{0x7fff});
+}
+inline std::uint32_t fusedTextSpan(std::size_t streamBytes) {
+    return static_cast<std::uint32_t>(
+        (streamBytes + 0x7fff) & ~std::size_t{0x7fff});
+}
+inline std::uint32_t fusedTextConst(std::size_t streamBytes) {
+    const std::size_t aligned = (streamBytes + 0x7f) & ~std::size_t{0x7f};
+    return static_cast<std::uint32_t>(std::max<std::size_t>(0x140, aligned));
+}
+inline std::uint32_t fusedKernSpan(std::size_t kernBytes) {
+    return static_cast<std::uint32_t>(
+        (kernBytes + surfaceBytes - 1) / surfaceBytes * surfaceBytes);
+}
+
+// input: rows*K fp16 dense little-endian (the whole row block).
+inline void encodeFusedMatvec(std::uint8_t *out, const std::uint8_t *input,
+                              const std::vector<std::uint8_t> &stream,
+                              const std::vector<std::uint8_t> &constants,
+                              const std::vector<std::uint8_t> &kern,
+                              std::uint32_t tasks, std::size_t rows,
+                              std::size_t kdim, std::size_t ndim) {
+    using namespace detail;
+    const std::size_t inSurf = rows * kdim * 2;
+    const std::size_t outSurf = rows * ndim * 2;
+    const std::size_t sec1 = 0x208 + ioCount * 0x30;
+    const std::size_t secB[6] = {sec1, surfaceBytes + kern.size(),
+                                 stream.size(), 0x410, 0x38, 0x28};
+    std::size_t offs[7] = {(1 + sectionIds.size() + ioCount) * recordBytes};
+    for (std::size_t i = 0; i < 6; ++i)
+        offs[i + 1] = offs[i] + ((secB[i] + 15) & ~std::size_t{15});
+    const std::size_t total = offs[6] + inSurf;
+
+    writeWords(out, {0x50454e41, 1, sectionIds.size(), ioCount,
+                     static_cast<std::uint32_t>(total)});
+    auto *record = out + recordBytes;
+    for (std::size_t i = 0; i < sectionIds.size(); ++i, record += recordBytes) {
+        put32(record, sectionIds[i]);
+        put32(record + 8, secB[i]);
+        put32(record + 16, offs[i]);
+    }
+    writeWords(record, {inputBuffer, 0, static_cast<std::uint32_t>(inSurf), 0,
+                        static_cast<std::uint32_t>(offs[6]), 0,
+                        static_cast<std::uint32_t>(inSurf)});
+    writeWords(record + recordBytes,
+               {outputBuffer, 1, static_cast<std::uint32_t>(outSurf)});
+    std::memcpy(out + offs[6], input, inSurf);
+
+    auto *generic = out + offs[0];
+    writeWords(generic, {1, 0x10});
+    put32(generic + 0x204, ioCount);
+    writeWords(generic + 0x208, {1, inputBuffer, 0, 0, 1, 0, 0, 0,
+                                 static_cast<std::uint32_t>(inSurf), 0, 0xffff});
+    writeWords(generic + 0x238, {1, outputBuffer, 1, 0, 2, 0, 0, 0,
+                                 static_cast<std::uint32_t>(outSurf), 0, 0xffff});
+
+    if (!constants.empty())
+        std::memcpy(out + offs[1], constants.data(),
+                    std::min(constants.size(), surfaceBytes));
+    std::memcpy(out + offs[1] + surfaceBytes, kern.data(), kern.size());
+    std::memcpy(out + offs[2], stream.data(), stream.size());
+
+    writeWords(out + offs[3], {1, 0, 0, 3, 6, inputBuffer, 7, outputBuffer,
+                               8, kernelBuffer});
+    writeWords(out + offs[4], {1, 0, 0x18, 0, 0x20, 0, 1, 3, 0, 0, 1, 0,
+                               0xffffffff, outputBuffer});
+    writeWords(out + offs[5], {1, 0, 0, tasks, 0, 0, 0, 0,
+                               static_cast<std::uint32_t>(stream.size())});
 }
 
 // The 256-wide elementwise add pack: sections {1,2,3,4,5,7} carry the oracle
