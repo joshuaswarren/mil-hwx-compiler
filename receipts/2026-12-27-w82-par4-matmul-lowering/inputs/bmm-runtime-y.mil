@@ -1,0 +1,9 @@
+program(1.3)
+[buildInfo = dict<string, string>({})]
+{
+  func main<ios18>(tensor<fp16, [8, 32, 64]> x, tensor<fp16, [8, 64, 32]> w) {
+    bool f = const()[name = string("f"), val = bool(false)];
+    bool t = const()[name = string("t"), val = bool(true)];
+    tensor<fp16, [8, 32, 8]> m2 = matmul(transpose_x = f, transpose_y = t, x = x, y = w)[name = string("m2")];
+  } -> (m2);
+}
